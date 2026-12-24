@@ -3,9 +3,11 @@ import { Home } from './Home'
 import Auction from './games/Auction'
 import Bomb from './games/Bomb'
 import Duo from './games/Duo'
+import Forehead from './games/Forehead'
 import Hangman from './games/Hangman'
 import Imposter from './games/Imposter'
 import Taboo from './games/Taboo'
+import Vampire from './games/Vampire'
 import WordPuzzle from './games/WordPuzzle'
 import { type GameId, gameById } from './games/meta'
 import { OnlineApp } from './online/OnlineApp'
@@ -21,6 +23,8 @@ const SCREENS: Record<GameId, ComponentType> = {
   bomb: Bomb,
   taboo: Taboo,
   duo: Duo,
+  forehead: Forehead,
+  vampire: Vampire,
 }
 
 export function App() {

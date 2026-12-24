@@ -1,12 +1,14 @@
 import auction from '../assets/auction.svg'
 import bomb from '../assets/bomb.svg'
 import duo from '../assets/duo.svg'
+import forehead from '../assets/forehead.svg'
 import imposter from '../assets/imposter.svg'
 import taboo from '../assets/taboo.svg'
+import vampire from '../assets/vampire.svg'
 import word from '../assets/word.svg'
 
-export type GameId = 'auction' | 'imposter' | 'word' | 'hangman' | 'bomb' | 'taboo' | 'duo'
-export type OnlineGameId = 'auction' | 'imposter' | 'word'
+export type GameId = 'auction' | 'imposter' | 'word' | 'hangman' | 'bomb' | 'taboo' | 'duo' | 'forehead' | 'vampire'
+export type OnlineGameId = 'auction' | 'imposter' | 'word' | 'vampire'
 
 export interface GameMeta {
   id: GameId
@@ -60,6 +62,24 @@ export const GAMES: GameMeta[] = [
   { id: 'bomb', title: 'Bomba', desc: 'Cevabı söyle, telefonu devret. Elinde patlamasın.', icon: bomb, card: 'g5', theme: 'bom', min: 2 },
   { id: 'taboo', title: 'Yasak Kelime', desc: 'İki takım. Yasaklıları söylemeden anlat.', icon: taboo, card: 'g6', theme: 'yas', min: 4 },
   {
+    id: 'forehead',
+    title: 'Alnımda Ne Var?',
+    desc: 'Telefonu alnına tut, arkadaşların anlatsın, süre bitmeden bil.',
+    icon: forehead,
+    card: 'g8',
+    theme: 'aln',
+    min: 2,
+  },
+  {
+    id: 'vampire',
+    title: 'Vampir Köylü',
+    desc: 'Gece vampirler avlanır, gündüz köy karar verir. Anlatıcı telefon.',
+    icon: vampire,
+    card: 'g9',
+    theme: 'vam',
+    min: 4,
+  },
+  {
     id: 'duo',
     title: 'İkili',
     desc: 'Tek kişilik mantık bulmacası. Kardan adamlarla yılbaşı ağaçlarını dengele, en hızlı sen çöz.',
@@ -74,5 +94,5 @@ export const GAMES: GameMeta[] = [
 export const gameById = (id: GameId) => GAMES.find((g) => g.id === id)!
 
 /** Herkesin kendi telefonundan oynayabildiği oyunlar ve en az kişi sayıları */
-export const ONLINE_MIN: Record<OnlineGameId, number> = { auction: 3, imposter: 3, word: 2 }
+export const ONLINE_MIN: Record<OnlineGameId, number> = { auction: 3, imposter: 3, word: 2, vampire: 4 }
 export const ONLINE_GAMES = Object.keys(ONLINE_MIN) as OnlineGameId[]

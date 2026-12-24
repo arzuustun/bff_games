@@ -353,21 +353,45 @@ main {
   background: #c4122f;
   color: #fff;
 }
-.who .edit {
+.who .list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 16px;
+}
+.who .list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 7px;
+  border-radius: 18px;
   background: #f8e4e8;
 }
-.who .edit .row {
-  gap: 6px;
+.who .list input {
+  flex: 1;
+  background: transparent;
+  box-shadow: none;
+  padding: 8px 6px;
+  font-weight: 700;
 }
-.who .edit .row button {
+.who .list input:focus {
   background: #fff;
-  padding: 8px 2px;
-  font-size: 15px;
-  white-space: nowrap;
+}
+.who .list small {
+  flex: none;
+  font-size: 13px;
+}
+.who .list .x {
+  flex: none;
+  width: 48px;
+  padding: 0;
+  background: #fff;
+  color: #c4122f;
+  font-size: 18px;
+}
+.who .hint {
+  font-size: 14px;
 }
 .who :focus-visible {
   outline-color: #1f3dd6;
@@ -795,4 +819,48 @@ details textarea {
 .who [data-t="fast"] {
   padding-inline: 4px;
   white-space: nowrap;
+}
+body.aln {
+  --bg: #17794a;
+  --ink: #fff;
+  --hot: #ffd93b;
+}
+body.vam {
+  --bg: #1c1036;
+  --ink: #fff;
+  --hot: #ffd93b;
+}
+.g8 {
+  background: #17794a;
+  color: #fff;
+}
+.g9 {
+  background: #1c1036;
+  color: #fff;
+}
+.forehead {
+  min-height: 46vh;
+  align-content: center;
+  text-align: center;
+}
+.forehead .big {
+  font-size: clamp(36px, 12vw, 64px);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pair button {
+  min-height: 110px;
+  font-size: 22px;
+}
+.dead {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+.pair .good {
+  background: var(--hot);
+  color: var(--on);
 }

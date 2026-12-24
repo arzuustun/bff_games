@@ -3,10 +3,11 @@ import { scrollToTop } from '../lib/utils'
 import { JoinScreen, Lobby } from './Lobby'
 import { OnlineAuction } from './OnlineAuction'
 import { OnlineImposter } from './OnlineImposter'
+import { OnlineVampire } from './OnlineVampire'
 import { OnlineWord } from './OnlineWord'
 import { useRoom } from './room'
 
-const SCREENS = { imposter: OnlineImposter, word: OnlineWord, auction: OnlineAuction }
+const SCREENS = { imposter: OnlineImposter, word: OnlineWord, auction: OnlineAuction, vampire: OnlineVampire }
 
 export function OnlineApp() {
   const view = useRoom((s) => s.view)

@@ -35,8 +35,20 @@ const Hero = () => (
   </header>
 )
 
-const MODES: { id: Mode; title: string; short: string; desc: string; icon: string }[] = [
-  { id: 'one', title: 'Tek telefon', short: 'Tek telefon', desc: 'Telefon elden ele dolaşır. Yedi oyunun hepsi var.', icon: onePhone },
+const MODES: {
+  id: Mode
+  title: string
+  short: string
+  desc: string
+  icon: string
+}[] = [
+  {
+    id: 'one',
+    title: 'Tek telefon',
+    short: 'Tek telefon',
+    desc: 'Telefon elden ele dolaşır. Dokuz oyunun hepsi var.',
+    icon: onePhone,
+  },
   {
     id: 'net',
     title: 'Herkes kendi telefonundan',
@@ -57,79 +69,45 @@ const GameCard = ({ game, note, wide, onClick }: { game: GameMeta; note?: string
   </Btn>
 )
 
-function EditPlayer({
-  index,
-  onIndex,
-  onDone,
-  onRemoved,
-}: {
-  index: number
-  onIndex(i: number): void
-  onDone(): void
-  onRemoved(p: Player, at: number): void
-}) {
-  const { players, renamePlayer, movePlayer, removePlayer } = useApp()
+function PlayerRow({ index, onRemove, onMessage }: { index: number; onRemove(): void; onMessage(m: string): void }) {
+  const { players, renamePlayer } = useApp()
   const player = players[index]
-  const [name, setName] = useState(player.name)
-  const [error, setError] = useState('')
-  const save = (e: FormEvent) => {
-    e.preventDefault()
-    const n = name.trim()
-    if (!n) return setError('İsim boş olamaz.')
-    if (nameTaken(players, n, index)) return setError(`${n} zaten listede.`)
-    renamePlayer(index, n)
-    onDone()
-  }
-  const move = (d: number) => {
-    movePlayer(index, index + d)
-    onIndex(index + d)
+  const rename = (input: HTMLInputElement) => {
+    const name = input.value.trim()
+    if (name && name !== player.name && !nameTaken(players, name, index)) {
+      renamePlayer(index, name)
+      return onMessage('')
+    }
+    input.value = player.name
+    if (name && name !== player.name) onMessage(`${name} zaten listede.`)
   }
   return (
-    <form className="edit" onSubmit={save}>
-      <label htmlFor="edit-name">İsmi değiştir</label>
-      <div className="addr">
-        <input
-          id="edit-name"
-          maxLength={16}
-          autoComplete="off"
-          enterKeyHint="done"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Btn t="save" type="submit" className="pri">
-          Kaydet
-        </Btn>
-      </div>
-      {error && (
-        <p className="msg" role="status">
-          {error}
-        </p>
-      )}
-      <div className="row">
-        <Btn t="move" v={-1} disabled={index === 0} onClick={() => move(-1)}>
-          ← Öne
-        </Btn>
-        <Btn t="move" v={1} disabled={index === players.length - 1} onClick={() => move(1)}>
-          Arkaya →
-        </Btn>
-        <Btn
-          t="remove"
-          onClick={() => {
-            removePlayer(index)
-            onRemoved(player, index)
-          }}
-        >
-          Çıkar
-        </Btn>
-      </div>
-    </form>
+    <li>
+      <Avatar name={player.name} color={player.color} />
+      <input
+        data-t="rename"
+        data-v={index}
+        aria-label={`${index + 1}. oyuncunun ismi`}
+        defaultValue={player.name}
+        maxLength={16}
+        autoComplete="off"
+        autoCapitalize="words"
+        enterKeyHint="done"
+        onFocus={(e) => e.target.select()}
+        onBlur={(e) => rename(e.target)}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      {player.score > 0 && <small>{player.score} puan</small>}
+      <Btn t="remove" v={index} className="x" aria-label={`${player.name} oyuncusunu çıkar`} onClick={onRemove}>
+        ✕
+      </Btn>
+    </li>
   )
 }
 
 function Players({ message, onMessage }: { message: string; onMessage(m: string): void }) {
-  const { players, addPlayers, insertPlayer, resetScores } = useApp()
+  const { players, addPlayers, insertPlayer, removePlayer, resetScores } = useApp()
   const [name, setName] = useState('')
-  const [editing, setEditing] = useState<number | null>(null)
   const [removed, setRemoved] = useState<{ player: Player; at: number } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const n = players.length
@@ -153,62 +131,20 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
         {n > 0 && <b style={{ flex: 'none' }}>{n} kişi</b>}
       </div>
       {n > 0 && (
-        <div className="chips">
+        <ol className="list">
           {players.map((p, i) => (
-            <Btn
+            <PlayerRow
               key={p.name}
-              t="edit"
-              v={i}
-              className={cx(editing === i && 'on')}
-              aria-expanded={editing === i}
-              aria-label={`${p.name}, ${p.score} puan, düzenle`}
-              onClick={() => setEditing(editing === i ? null : i)}
-            >
-              <Avatar name={p.name} color={p.color} />
-              <span>
-                {p.name}
-                <small>{p.score} puan</small>
-              </span>
-            </Btn>
+              index={i}
+              onMessage={onMessage}
+              onRemove={() => {
+                removePlayer(i)
+                setRemoved({ player: p, at: i })
+                onMessage('')
+              }}
+            />
           ))}
-        </div>
-      )}
-      {editing != null && players[editing] ? (
-        <EditPlayer
-          key={players[editing].name}
-          index={editing}
-          onIndex={setEditing}
-          onDone={() => setEditing(null)}
-          onRemoved={(player, at) => {
-            setEditing(null)
-            setRemoved({ player, at })
-          }}
-        />
-      ) : n < MAX_PLAYERS ? (
-        <form className="addr" onSubmit={add}>
-          <input
-            ref={input}
-            id="new-name"
-            maxLength={16}
-            autoComplete="off"
-            autoCapitalize="words"
-            enterKeyHint="next"
-            aria-label="Oyuncu adı"
-            placeholder={n ? 'Sıradaki isim' : 'İlk ismi yaz'}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Btn t="add" type="submit" className="pri">
-            Ekle
-          </Btn>
-        </form>
-      ) : (
-        <p>Masa dolu, en fazla {MAX_PLAYERS} kişi oynayabilir.</p>
-      )}
-      {message && (
-        <p className="msg" role="status">
-          {message}
-        </p>
+        </ol>
       )}
       {removed && (
         <div className="top">
@@ -224,8 +160,34 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
           </Btn>
         </div>
       )}
+      {n < MAX_PLAYERS ? (
+        <form className="addr" onSubmit={add}>
+          <input
+            ref={input}
+            id="new-name"
+            maxLength={16}
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="next"
+            aria-label="Yeni oyuncunun ismi"
+            placeholder={n ? 'Yeni oyuncu ismi' : 'İlk ismi yaz'}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Btn t="add" type="submit" className="pri">
+            + Ekle
+          </Btn>
+        </form>
+      ) : (
+        <p>Masa dolu, en fazla {MAX_PLAYERS} kişi oynayabilir.</p>
+      )}
+      {message && (
+        <p className="msg" role="status">
+          {message}
+        </p>
+      )}
       {n > 0 ? (
-        <p>Masadaki oturma sırasıyla ekleyin. Düzenlemek için isme dokunun.</p>
+        <p className="hint">İsmi değiştirmek için üstüne dokunup yazın.</p>
       ) : (
         <>
           <p>İsim yazmadan da başlayabilirsiniz:</p>
@@ -237,6 +199,7 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
                 v={k}
                 onClick={() => {
                   onMessage('')
+                  setRemoved(null)
                   addPlayers([...Array(k).keys()].map((i) => `Oyuncu ${i + 1}`))
                 }}
               >
@@ -344,10 +307,10 @@ function ManyPhonesHome() {
       <div className="games">
         {GAMES.map((g) => {
           const id = ONLINE_GAMES.find((x) => x === g.id)
-          return id && <GameCard key={id} game={g} wide={id === 'word'} onClick={() => open(id, g.title)} />
+          return id && <GameCard key={id} game={g} onClick={() => open(id, g.title)} />
         })}
       </div>
-      <p>Bomba, Yasak Kelime, Adam Asmaca ve İkili şimdilik tek telefonla oynanıyor.</p>
+      <p>Bomba, Yasak Kelime, Adam Asmaca, Alnımda Ne Var? ve İkili şimdilik tek telefonla oynanıyor.</p>
     </>
   )
 }

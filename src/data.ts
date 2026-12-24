@@ -144,3 +144,13 @@ export const TABOO_CARDS: [word: string, banned: string[]][] = [
 /** Türkçe klavye sıraları */
 export const KEY_ROWS = ['ERTYUIOPĞÜ', 'ASDFGHJKLŞİ', 'ZCVBNMÖÇ']
 export const LETTERS = KEY_ROWS.join('')
+
+/** Alnımda Ne Var? kelimeleri: Imposter kategorileri ve ekleri */
+export const FOREHEAD: Record<string, string[]> = {
+  Hayvan: [...CATS.Hayvan, ...list('Aslan,Fil,Maymun,Kedi,Köpek,Tavşan,Kelebek,Yılan,Kurbağa,Eşek,İnek,Ayı,Tilki,Flamingo,Köpek balığı,Sivrisinek')],
+  Meslek: [...CATS.Meslek, ...list('Doktor,Aşçı,Berber,Polis,Ressam,Şoför,Marangoz,Şarkıcı,Sihirbaz,Manav,Postacı,Hemşire,Fırıncı,Dansçı')],
+  Yemek: [...CATS.Yemek, ...list('Makarna,Baklava,Kokoreç,Midye dolma,Sucuk,Peynir,Patlamış mısır,Kumpir,Ayran,Limonata,Sarma,Börek,Çikolata,Muz')],
+  Eşya: [...CATS.Eşya, ...list('Buzdolabı,Çamaşır makinesi,Gözlük,Cüzdan,Tarak,Makas,Televizyon,Telefon,Battaniye,Tencere,Ütü,Saat,Gitar,Top')],
+  Hareket: list('Yüzmek,Dans etmek,Uyumak,Diş fırçalamak,Balık tutmak,Araba kullanmak,Ağlamak,Hapşırmak,Fotoğraf çekmek,Yemek yapmak,Kayak yapmak,Halay çekmek,Ütü yapmak,Koşmak,Cam silmek,Hediye açmak,Kar topu atmak,Alkışlamak,Esnemek,İp atlamak,Makyaj yapmak,Gitar çalmak,Boks yapmak,Bebek uyutmak'),
+  Yılbaşı: [...CATS.Yılbaşı, ...list('Noel Baba,Ren geyiği,Kar topu,Parti şapkası,Maytap,Yılbaşı ağacı,Kızak,Şömine,Yeni yıl dileği,Kuruyemiş,Konfeti,Sıcak çikolata')],
+}

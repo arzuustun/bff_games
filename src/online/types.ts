@@ -2,9 +2,10 @@ import type { OnlineGameId } from '../games/meta'
 import type { Wallet } from '../games/AuctionParts'
 import type { AiFailure, Verdict } from '../lib/ai'
 import type { Mark } from '../lib/utils'
+import type { Role, Winner } from '../lib/vampire'
 import type { Topic } from '../topics'
 
-export type Phase = 'lobby' | 'role' | 'talk' | 'vote' | 'guess' | 'set' | 'play' | 'bid' | 'sold' | 'lists' | 'best' | 'end'
+export type Phase = 'lobby' | 'role' | 'talk' | 'vote' | 'guess' | 'set' | 'play' | 'bid' | 'sold' | 'lists' | 'best' | 'night' | 'day' | 'hang' | 'verdict' | 'end'
 
 export interface Options {
   category: string
@@ -65,6 +66,22 @@ export interface AuctionGame {
   verdict: Verdict | null
 }
 
+export interface VampireGame {
+  roles: Role[]
+  alive: boolean[]
+  ready: boolean[]
+  night: number
+  picks: (number | null)[]
+  /** Gece ölen */
+  victim: number | null
+  /** Falcının son baktığı kişi */
+  seen: number | null
+  /** -1: kimseyi asma */
+  votes: (number | null)[]
+  hanged: number | null
+  winner: Winner | null
+}
+
 /** Odanın tamamı. Yalnızca oda sahibinin telefonunda durur. */
 export interface Room {
   id: string
@@ -87,6 +104,7 @@ export interface Room {
   imposter?: ImposterGame
   word?: WordGame
   auction?: AuctionGame
+  vampire?: VampireGame
 }
 
 /** Bir oyuncunun görmesine izin verilen her şey */
@@ -130,6 +148,25 @@ export interface View {
     item?: string
     result?: { winners: number[]; counts: number[] }
   }
+  vampire?: {
+    role: Role
+    alive: boolean[]
+    ready: boolean[]
+    night: number
+    victim: number | null
+    hanged: number | null
+    winner: Winner | null
+    /** Gece: kimler seçim yaptı (herkes seçtiği için rol ele vermez) */
+    acted?: boolean[]
+    myPick?: number | null
+    targets?: number[]
+    /** Yalnızca vampirlere */
+    mates?: { who: number; pick: number | null }[]
+    /** Yalnızca falcıya */
+    seen?: { who: number; vampire: boolean }
+    hangedWasVampire?: boolean
+    roles?: Role[]
+  }
 }
 
 export type Action =
@@ -143,12 +180,13 @@ export type Action =
   | { t: 'word'; word: string }
   | { t: 'try'; word: string }
   | { t: 'bid'; amount: number }
+  | { t: 'night'; to: number }
 
 export type Message = Action & { pid: string; key: number; step?: number }
 
 export type Refusal = 'full' | 'started' | 'name' | 'gone' | 'closed'
 
-export type HostCommand = 'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'tableVote' | 'lobby'
+export type HostCommand = 'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'tableVote' | 'skipNight' | 'nextNight' | 'lobby'
 
 export interface RoomInfo {
   game: OnlineGameId

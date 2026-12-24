@@ -6,6 +6,7 @@ import type { Wallet } from '../games/AuctionParts'
 import type { Verdict } from '../lib/ai'
 import { CATS } from '../data'
 import { isLetters, random, sameName, scoreGuess, shuffle } from '../lib/utils'
+import { dealRoles, nightTargets, resolveNight, topPicks, winnerOf, winners } from '../lib/vampire'
 import { TOPICS } from '../topics'
 import type { HostCommand, Message, Phase, Refusal, Room, View } from './types'
 
@@ -39,7 +40,13 @@ function pick(room: Room, pool: string[]): string {
   return choice
 }
 
-export const newPlayer = (pid: string, name: string) => ({ pid, name, score: 0, online: true, lastKey: 0 })
+export const newPlayer = (pid: string, name: string) => ({
+  pid,
+  name,
+  score: 0,
+  online: true,
+  lastKey: 0,
+})
 
 /** Bir telefondan gelen mesajı işler. changed: herkese yeni görünüm gönderilmeli. */
 export function handle(room: Room, m: Message): { changed: boolean; refuse?: Refusal } {
@@ -81,14 +88,32 @@ export function handle(room: Room, m: Message): { changed: boolean; refuse?: Ref
 
 /** Oyun hamleleri. Geçersiz hamle hiçbir şeyi değiştirmez. */
 function play(room: Room, i: number, m: Message): boolean {
-  const { imposter, word, auction } = room
+  const { imposter, word, auction, vampire } = room
   switch (m.t) {
     case 'ready':
+      if (room.phase === 'role' && vampire) {
+        vampire.ready[i] = true
+        if (vampire.ready.every(Boolean)) beginNight(room)
+        return true
+      }
       if (room.phase !== 'role' || !imposter) return false
       imposter.ready[i] = true
       if (imposter.ready.every(Boolean)) enter(room, 'talk', TALK_MS)
       return true
+    case 'night':
+      if (room.phase !== 'night' || !vampire?.alive[i] || vampire.picks[i] != null) return false
+      if (!nightTargets(vampire.roles, vampire.alive, i).includes(m.to)) return false
+      vampire.picks[i] = m.to
+      if (vampire.roles[i] === 'seer') vampire.seen = m.to
+      if (vampire.alive.every((a, k) => !a || vampire.picks[k] != null)) endNight(room)
+      return true
     case 'vote': {
+      if (room.phase === 'hang') {
+        if (!vampire?.alive[i] || (m.to !== -1 && (m.to === i || !vampire.alive[m.to]))) return false
+        vampire.votes[i] = m.to
+        if (vampire.alive.every((a, k) => !a || vampire.votes[k] != null)) countHang(room)
+        return true
+      }
       const votes = room.phase === 'vote' ? imposter?.votes : room.phase === 'best' ? auction?.votes : undefined
       if (!votes || m.to === i || !room.players[m.to]) return false
       votes[i] = m.to
@@ -117,7 +142,8 @@ function play(room: Room, i: number, m: Message): boolean {
       return true
     case 'bid':
       if (room.phase !== 'bid' || !auction || auction.bidder === i) return false
-      if (!Number.isInteger(m.amount) || m.amount <= auction.bid || m.amount > maxBid(auction.slots, auction.wallets[i])) return false
+      if (!Number.isInteger(m.amount) || m.amount <= auction.bid || m.amount > maxBid(auction.slots, auction.wallets[i]))
+        return false
       auction.bid = m.amount
       auction.bidder = i
       room.end = Date.now() + RAISE_MS
@@ -131,19 +157,35 @@ function play(room: Room, i: number, m: Message): boolean {
 export function command(room: Room, c: HostCommand) {
   switch (c) {
     case 'begin':
-      room.imposter = room.word = room.auction = undefined
+      room.imposter = room.word = room.auction = room.vampire = undefined
       if (room.game === 'imposter') beginImposter(room)
+      else if (room.game === 'vampire') beginVampire(room)
       else if (room.game === 'word') beginWord(room)
       else beginAuction(room)
       break
     case 'talk':
-      if (room.phase === 'role') enter(room, 'talk', TALK_MS)
+      if (room.phase !== 'role') break
+      if (room.vampire) beginNight(room)
+      else enter(room, 'talk', TALK_MS)
       break
     case 'ballot':
       if (room.phase === 'talk') enter(room, 'vote')
+      else if (room.phase === 'day') enter(room, 'hang')
       break
     case 'count':
       if (room.phase === 'vote' || room.phase === 'best') countVotes(room)
+      else if (room.phase === 'hang') countHang(room)
+      break
+    case 'skipNight':
+      if (room.phase === 'night') endNight(room)
+      break
+    case 'nextNight':
+      if (room.phase !== 'verdict') break
+      if (room.vampire!.winner) enter(room, 'end')
+      else {
+        room.vampire!.night++
+        beginNight(room)
+      }
       break
     case 'skipGuess':
       if (room.phase === 'guess') endImposter(room, false)
@@ -155,7 +197,7 @@ export function command(room: Room, c: HostCommand) {
       if (room.phase === 'lists' && !room.auction!.judging) enter(room, 'best')
       break
     case 'lobby':
-      room.imposter = room.word = room.auction = undefined
+      room.imposter = room.word = room.auction = room.vampire = undefined
       enter(room, 'lobby')
   }
 }
@@ -176,6 +218,58 @@ function beginImposter(room: Room) {
     escaped: false,
   }
   enter(room, 'role')
+}
+
+function beginVampire(room: Room) {
+  const roles = dealRoles(room.players.length)
+  const none = () => roles.map(() => null)
+  room.vampire = {
+    roles,
+    alive: roles.map(() => true),
+    ready: roles.map(() => false),
+    night: 1,
+    picks: none(),
+    victim: null,
+    seen: null,
+    votes: none(),
+    hanged: null,
+    winner: null,
+  }
+  enter(room, 'role')
+}
+
+function beginNight(room: Room) {
+  const g = room.vampire!
+  g.picks = g.roles.map(() => null)
+  g.votes = g.roles.map(() => null)
+  g.victim = g.seen = g.hanged = null
+  enter(room, 'night')
+}
+
+/** Biri öldükten sonra oyun bitti mi? Bittiyse puanları yazar. */
+function kill(room: Room, who: number | null) {
+  const g = room.vampire!
+  if (who != null) g.alive[who] = false
+  g.winner = winnerOf(g.roles, g.alive)
+  if (!g.winner) return
+  const win = winners(g.roles, g.winner)
+  addScore(room, win.who, win.points)
+}
+
+function endNight(room: Room) {
+  const g = room.vampire!
+  g.victim = resolveNight(g.roles, g.alive, g.picks)
+  kill(room, g.victim)
+  enter(room, g.winner ? 'end' : 'day')
+}
+
+function countHang(room: Room) {
+  const g = room.vampire!
+  const top = topPicks(g.votes.filter((v, i): v is number => v != null && g.alive[i]))
+  // Eşitlikte ya da "kimse" çoğunluktaysa kimse asılmaz.
+  g.hanged = top.length === 1 && top[0] >= 0 ? top[0] : null
+  kill(room, g.hanged)
+  enter(room, 'verdict')
 }
 
 function countVotes(room: Room) {
@@ -214,7 +308,13 @@ function endImposter(room: Room, escaped: boolean) {
 function beginWord(room: Room) {
   const setter = room.nextSetter % room.players.length
   room.nextSetter = setter + 1
-  room.word = { setter, word: '', guesses: room.players.map(() => []), status: room.players.map(() => ''), order: [] }
+  room.word = {
+    setter,
+    word: '',
+    guesses: room.players.map(() => []),
+    status: room.players.map(() => ''),
+    order: [],
+  }
   enter(room, 'set')
 }
 
@@ -313,7 +413,11 @@ export function viewFor(room: Room, i: number): View {
     // Çıkacak ürünler önceden görünmesin
     options: { ...room.options, topic: { ...room.options.topic, items: [] } },
     me: i,
-    players: room.players.map(({ name, score, online }) => ({ name, score, online })),
+    players: room.players.map(({ name, score, online }) => ({
+      name,
+      score,
+      online,
+    })),
   }
   if (room.end != null) view.left = Math.max(0, room.end - Date.now())
   const over = phase === 'end'
@@ -334,7 +438,40 @@ export function viewFor(room: Room, i: number): View {
     }
     if (phase === 'guess' || over) view.imposter.caught = imposter.caught
     if (phase === 'guess' && i === imposter.caught) view.imposter.options = imposter.options
-    if (over) view.imposter.result = { imposters: imposter.imposters, escaped: imposter.escaped, counts: imposter.counts }
+    if (over)
+      view.imposter.result = {
+        imposters: imposter.imposters,
+        escaped: imposter.escaped,
+        counts: imposter.counts,
+      }
+  }
+  if (room.vampire) {
+    const g = room.vampire
+    const role = g.roles[i]
+    const v: NonNullable<View['vampire']> = {
+      role,
+      alive: g.alive,
+      ready: g.ready,
+      night: g.night,
+      victim: phase === 'night' ? null : g.victim,
+      hanged: g.hanged,
+      winner: phase === 'verdict' || over ? g.winner : null,
+    }
+    if (role === 'vampire')
+      v.mates = g.roles.flatMap((r, k) => (r === 'vampire' && k !== i ? [{ who: k, pick: g.picks[k] }] : []))
+    if (role === 'seer' && g.seen != null) v.seen = { who: g.seen, vampire: g.roles[g.seen] === 'vampire' }
+    if (phase === 'night') {
+      v.acted = g.alive.map((a, k) => !a || g.picks[k] != null)
+      v.myPick = g.picks[i]
+      v.targets = g.alive[i] ? nightTargets(g.roles, g.alive, i) : []
+    }
+    if (phase === 'hang') {
+      view.voted = g.alive.map((a, k) => !a || g.votes[k] != null)
+      view.myVote = g.votes[i]
+    }
+    if (phase === 'verdict' && g.hanged != null) v.hangedWasVampire = g.roles[g.hanged] === 'vampire'
+    if (over) v.roles = g.roles
+    view.vampire = v
   }
   if (word) {
     const open = over || i === word.setter
@@ -343,15 +480,35 @@ export function viewFor(room: Room, i: number): View {
       length: word.word.length,
       word: open ? word.word : null,
       status: word.status,
-      rows: word.guesses.map((list, k) => list.map((w) => ({ word: open || k === i ? w : '', marks: scoreGuess(w, word.word) }))),
+      rows: word.guesses.map((list, k) =>
+        list.map((w) => ({
+          word: open || k === i ? w : '',
+          marks: scoreGuess(w, word.word),
+        })),
+      ),
     }
     if (over) view.word.order = word.order
   }
   if (auction) {
     const { wallets, slots, bid, bidder, last, gifted, judging, failure, pictures, verdict } = auction
-    view.auction = { wallets, slots, bid, bidder, last, gifted, judging, failure, pictures, verdict }
+    view.auction = {
+      wallets,
+      slots,
+      bid,
+      bidder,
+      last,
+      gifted,
+      judging,
+      failure,
+      pictures,
+      verdict,
+    }
     if (phase === 'bid') view.auction.item = auction.queue[0]
-    if (over) view.auction.result = { winners: auction.winners, counts: auction.counts }
+    if (over)
+      view.auction.result = {
+        winners: auction.winners,
+        counts: auction.counts,
+      }
   }
   return view
 }

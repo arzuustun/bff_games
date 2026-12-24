@@ -45,7 +45,6 @@ interface AppState {
   addPlayers(names: string[]): void
   insertPlayer(player: Player, at: number): void
   renamePlayer(i: number, name: string): void
-  movePlayer(from: number, to: number): void
   removePlayer(i: number): void
   addScore(who: number[], points: number): void
   resetScores(): void
@@ -77,12 +76,6 @@ export const useApp = create<AppState>()(
         }),
       insertPlayer: (player, at) => set((s) => void s.players.splice(at, 0, player)),
       renamePlayer: (i, name) => set((s) => void (s.players[i].name = name)),
-      movePlayer: (from, to) =>
-        set((s) => {
-          const [p] = s.players.splice(from, 1)
-          s.players.splice(to, 0, p)
-          s.nextSetter = 0
-        }),
       removePlayer: (i) =>
         set((s) => {
           s.players.splice(i, 1)

@@ -115,6 +115,7 @@ function Invite() {
 function GameOptions() {
   const { game, options, players, seats } = useView()
   const same = (list: string[]) => list.map((x) => ({ value: x, label: x }))
+  if (game === 'vampire') return <p>Roller herkesin kendi ekranında gizli görünür. 7 kişiden itibaren iki vampir olur.</p>
   if (game === 'word')
     return (
       <>

@@ -57,7 +57,11 @@ describe('Imposter', () => {
   const start = () => {
     const room = makeRoom(4, 'imposter')
     command(room, 'begin')
-    return { room, bad: room.imposter!.imposters[0], word: room.imposter!.word }
+    return {
+      room,
+      bad: room.imposter!.imposters[0],
+      word: room.imposter!.word,
+    }
   }
 
   it('imposter kelimeyi, diğerleri imposterı göremez', () => {
@@ -79,7 +83,10 @@ describe('Imposter', () => {
     command(room, 'ballot')
     room.players.forEach((_, i) => act(room, i, { t: 'vote', to: i === bad ? (bad + 1) % 4 : bad }))
     expect(room.phase).toBe('guess')
-    act(room, bad, { t: 'guess', word: room.imposter!.options.find((w) => w !== word)! })
+    act(room, bad, {
+      t: 'guess',
+      word: room.imposter!.options.find((w) => w !== word)!,
+    })
     expect(room.players.map((p) => p.score)).toEqual(room.players.map((_, i) => (i === bad ? 0 : 1)))
   })
 
@@ -87,7 +94,15 @@ describe('Imposter', () => {
     const { room } = start()
     room.phase = 'vote'
     expect(act(room, 0, { t: 'vote', to: 0 }).changed).toBe(false)
-    expect(handle(room, { t: 'vote', to: 1, pid: pid(0), key: key++, step: room.step - 1 }).changed).toBe(false)
+    expect(
+      handle(room, {
+        t: 'vote',
+        to: 1,
+        pid: pid(0),
+        key: key++,
+        step: room.step - 1,
+      }).changed,
+    ).toBe(false)
   })
 })
 
@@ -141,5 +156,87 @@ describe('20 Dolar', () => {
       expect(w.items).toHaveLength(4)
       expect(w.money + w.items.reduce((sum, x) => sum + x.price, 0)).toBe(20)
     }
+  })
+})
+
+describe('Vampir Köylü', () => {
+  const start = (n: number) => {
+    const room = makeRoom(n, 'vampire')
+    command(room, 'begin')
+    room.players.forEach((_, i) => act(room, i, { t: 'ready' }))
+    const roles = room.vampire!.roles
+    return {
+      room,
+      bad: roles.indexOf('vampire'),
+      doc: roles.indexOf('doctor'),
+      seer: roles.indexOf('seer'),
+    }
+  }
+  const others = (n: number, ...skip: number[]) => [...Array(n).keys()].filter((i) => !skip.includes(i))
+
+  it('roller kişi sayısına göre dağıtılır ve gizli kalır', () => {
+    for (const [n, bad, seers] of [
+      [4, 1, 0],
+      [5, 1, 1],
+      [7, 2, 1],
+      [10, 2, 1],
+    ]) {
+      const { room } = start(n)
+      const roles = room.vampire!.roles
+      expect(roles.filter((r) => r === 'vampire')).toHaveLength(bad)
+      expect(roles.filter((r) => r === 'seer')).toHaveLength(seers)
+      expect(room.phase).toBe('night')
+      roles.forEach((role, i) => {
+        const v = viewFor(room, i).vampire!
+        expect(v.role).toBe(role)
+        expect(v.roles).toBeUndefined()
+        if (role !== 'vampire') expect(v.mates).toBeUndefined()
+      })
+    }
+  })
+
+  it('doktor kurtarır, falcı yalnızca bir kez bakar', () => {
+    const { room, bad, doc, seer } = start(5)
+    const [a, b] = others(5, bad, seer)
+    act(room, bad, { t: 'night', to: a })
+    act(room, seer, { t: 'night', to: bad })
+    expect(act(room, seer, { t: 'night', to: b }).changed).toBe(false)
+    expect(viewFor(room, seer).vampire!.seen).toEqual({
+      who: bad,
+      vampire: true,
+    })
+    act(room, doc, { t: 'night', to: a })
+    for (const i of others(5, bad, seer, doc)) act(room, i, { t: 'night', to: bad })
+    expect(room.phase).toBe('day')
+    expect(room.vampire!.victim).toBeNull()
+  })
+
+  it('vampir asılınca köy kazanır', () => {
+    const { room, bad } = start(5)
+    command(room, 'skipNight')
+    command(room, 'ballot')
+    for (const i of others(5, bad)) act(room, i, { t: 'vote', to: bad })
+    command(room, 'count')
+    expect(room.phase).toBe('verdict')
+    command(room, 'nextNight')
+    expect(room.phase).toBe('end')
+    expect(room.players.map((p) => p.score)).toEqual(room.players.map((_, i) => (i === bad ? 0 : 1)))
+  })
+
+  it('vampir sayısı köylülere eşitlenince vampirler kazanır', () => {
+    const { room, bad, doc } = start(4)
+    const [a, b] = others(4, bad, doc)
+    for (const victim of [a, b]) {
+      act(room, bad, { t: 'night', to: victim })
+      command(room, 'skipNight')
+      if (room.phase === 'day') {
+        command(room, 'ballot')
+        command(room, 'count')
+        command(room, 'nextNight')
+      }
+    }
+    expect(room.phase).toBe('end')
+    expect(room.vampire!.winner).toBe('vampire')
+    expect(room.players[bad].score).toBe(3)
   })
 })
