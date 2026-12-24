@@ -230,7 +230,7 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
         <>
           <p>İsim yazmadan da başlayabilirsiniz:</p>
           <div className="row">
-            {[4, 5, 6].map((k) => (
+            {[2, 3, 4, 5].map((k) => (
               <Btn
                 key={k}
                 t="fast"

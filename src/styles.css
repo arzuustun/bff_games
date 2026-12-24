@@ -791,3 +791,8 @@ details textarea {
 .winner {
   box-shadow: 0 0 0 5px #c4122f;
 }
+
+.who [data-t="fast"] {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
