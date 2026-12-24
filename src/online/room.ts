@@ -1,12 +1,13 @@
 /** Bağlantı katmanı: MQTT, oda sahibi ve katılan telefonların durumu. */
 import type { MqttClient } from 'mqtt'
 import { create } from 'zustand'
-import { THEMES } from '../data'
 import type { OnlineGameId } from '../games/meta'
+import { aiFailure, judgeLists } from '../lib/ai'
 import { clamp, load, store } from '../lib/utils'
 import { MAX_PLAYERS, useApp } from '../store'
+import { TOPICS } from '../topics'
 import { decrypt, encrypt, importSecret, newSecret, randomId } from './crypto'
-import { MIXED, advance, command, handle, newPlayer, viewFor } from './engine'
+import { MIXED, advance, applyVerdict, command, handle, newPlayer, viewFor } from './engine'
 import type { Action, HostCommand, Message, Options, Refusal, Room, RoomInfo, View } from './types'
 
 declare global {
@@ -17,7 +18,7 @@ declare global {
 }
 
 const RELAYS = window.OIK_RELAY ?? ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt']
-const HOST_KEY = 'oik:host'
+const HOST_KEY = 'oik:host:2'
 const GUEST_KEY = 'oik:guest'
 const ROOM_AGE = 12 * 3600 * 1000
 
@@ -244,7 +245,7 @@ export async function createRoom(game: OnlineGameId) {
     step: 1,
     seats,
     game,
-    options: { category: MIXED, imposters: 1, topic: Object.keys(THEMES)[0], tries: 5 },
+    options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 5 },
     phase: 'lobby',
     end: null,
     players: [newPlayer(randomId(12), myName.trim())],
@@ -276,6 +277,7 @@ export const forgetRoom = () => store(HOST_KEY, null)
 
 export async function resumeRoom(r: Room) {
   room = r
+  if (r.auction) r.auction.judging = false // sayfa yenilendi, yarım kalan karar gelmeyecek
   history.replaceState(null, '', linkFor(r))
   set({ ...EMPTY, role: 'host', link: linkFor(r), view: viewFor(r, 0) })
   const s = await open('host', r.id, r.secret, r.players[0].pid)
@@ -333,6 +335,33 @@ function change(edit: (r: Room) => void) {
   broadcast()
 }
 export const run = (c: HostCommand) => change((r) => command(r, c))
+
+/** Oda sahibinin telefonu hakemi çağırır, resimler geldikçe herkese gönderir. */
+export async function callJudge() {
+  const r = room
+  const g = r?.auction
+  if (!r || !g || r.phase !== 'lists' || g.judging) return
+  const live = () => room === r && r.auction === g && r.phase === 'lists'
+  g.judging = true
+  g.failure = null
+  broadcast()
+  try {
+    const lists = g.wallets.map((w) => w.items.map((x) => x.name))
+    const verdict = await judgeLists(r.options.topic, lists, (i, url) => {
+      if (!live()) return
+      g.pictures[i] = url
+      broadcast()
+    })
+    if (!live()) return
+    applyVerdict(r, verdict)
+  } catch (e) {
+    if (!live()) return
+    g.judging = false
+    g.failure = aiFailure(e)
+  }
+  broadcast()
+}
+
 export const setGame = (game: OnlineGameId) => change((r) => void (r.game = game))
 export const setOption = <K extends keyof Options>(key: K, value: Options[K]) => change((r) => void (r.options[key] = value))
 export const changeSeats = (d: number) => change((r) => void (r.seats = clamp(r.seats + d, Math.max(2, r.players.length), MAX_PLAYERS)))

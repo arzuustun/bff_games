@@ -4,7 +4,7 @@ import type { GameId } from '../games/meta'
 import { LETTERS } from '../data'
 import { load, store, upper } from './utils'
 
-const GAME_KEY = 'oik:game'
+const GAME_KEY = 'oik:game:2'
 
 /** Oyunun durumunu tutar ve kaydeder; sayfa yenilenirse oyun kaldığı yerden sürer. */
 export function useGame<G extends object>(id: GameId, init: () => G) {

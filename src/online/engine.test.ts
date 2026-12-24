@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { countSolutions, findErrors, makePuzzle } from '../lib/puzzle'
 import { scoreGuess } from '../lib/utils'
-import { MIXED, advance, command, handle, newPlayer, viewFor } from './engine'
+import { TOPICS, TOPIC_PACKS } from '../topics'
+import { MIXED, advance, applyVerdict, command, handle, newPlayer, viewFor } from './engine'
 import type { Action, Room } from './types'
 
 const pid = (i: number) => `oyuncu${String(i).padStart(6, '0')}`
@@ -18,7 +19,7 @@ const makeRoom = (n: number, game: Room['game']): Room => ({
   nextSetter: 0,
   used: [],
   savedAt: 0,
-  options: { category: MIXED, imposters: 1, topic: 'Süper güçler', tries: 4 },
+  options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 4 },
   players: [...Array(n).keys()].map((i) => newPlayer(pid(i), `Oyuncu ${i}`)),
 })
 let key = 1
@@ -113,14 +114,29 @@ describe('20 Dolar', () => {
     expect(act(room, 1, { t: 'bid', amount: 17 }).changed).toBe(false)
   })
 
-  it.each([false, true])('her durumda oylamaya ulaşır (teklif var: %s)', (bidding) => {
+  it('hazır konularda 20 farklı ürün var', () => {
+    for (const x of TOPICS) expect([x.title, new Set(x.items).size, x.items.length]).toEqual([x.title, 20, 20])
+    expect(new Set(TOPICS.map((x) => x.title)).size).toBe(TOPIC_PACKS.reduce((n, p) => n + p.topics.length, 0))
+  })
+
+  it('hakemin seçtiği kişi 3 puan alır, sıradaki ürünler önceden görünmez', () => {
+    const room = makeRoom(3, 'auction')
+    command(room, 'begin')
+    expect(viewFor(room, 1).options.topic.items).toEqual([])
+    room.phase = 'lists'
+    applyVerdict(room, { winner: 2, reason: '', comments: ['', '', ''] })
+    expect(room.phase).toBe('end')
+    expect(room.players.map((p) => p.score)).toEqual([0, 0, 3])
+  })
+
+  it.each([false, true])('her durumda listelere ulaşır (teklif var: %s)', (bidding) => {
     const room = makeRoom(5, 'auction')
     command(room, 'begin')
-    for (let n = 0; n < 200 && room.phase !== 'best'; n++) {
+    for (let n = 0; n < 200 && room.phase !== 'lists'; n++) {
       if (bidding && room.phase === 'bid') act(room, n % 5, { t: 'bid', amount: 1 })
       advance(room, Infinity)
     }
-    expect(room.phase).toBe('best')
+    expect(room.phase).toBe('lists')
     for (const w of room.auction!.wallets) {
       expect(w.items).toHaveLength(4)
       expect(w.money + w.items.reduce((sum, x) => sum + x.price, 0)).toBe(20)

@@ -1,18 +1,16 @@
 import type { OnlineGameId } from '../games/meta'
+import type { Wallet } from '../games/AuctionParts'
+import type { AiFailure, Verdict } from '../lib/ai'
 import type { Mark } from '../lib/utils'
+import type { Topic } from '../topics'
 
-export type Phase = 'lobby' | 'role' | 'talk' | 'vote' | 'guess' | 'set' | 'play' | 'bid' | 'sold' | 'best' | 'end'
+export type Phase = 'lobby' | 'role' | 'talk' | 'vote' | 'guess' | 'set' | 'play' | 'bid' | 'sold' | 'lists' | 'best' | 'end'
 
 export interface Options {
   category: string
   imposters: number
-  topic: string
+  topic: Topic
   tries: number
-}
-
-export interface Wallet {
-  money: number
-  items: { name: string; price: number }[]
 }
 
 export interface RoomPlayer {
@@ -60,6 +58,11 @@ export interface AuctionGame {
   votes: (number | null)[]
   counts: number[]
   winners: number[]
+  /** AI hakem çalışıyor */
+  judging: boolean
+  failure: AiFailure | null
+  pictures: (string | null)[]
+  verdict: Verdict | null
 }
 
 /** Odanın tamamı. Yalnızca oda sahibinin telefonunda durur. */
@@ -120,7 +123,10 @@ export interface View {
     rows: { word: string; marks: Mark[] }[][]
     order?: number[]
   }
-  auction?: Pick<AuctionGame, 'wallets' | 'slots' | 'bid' | 'bidder' | 'last' | 'gifted'> & {
+  auction?: Pick<
+    AuctionGame,
+    'wallets' | 'slots' | 'bid' | 'bidder' | 'last' | 'gifted' | 'judging' | 'failure' | 'pictures' | 'verdict'
+  > & {
     item?: string
     result?: { winners: number[]; counts: number[] }
   }
@@ -142,7 +148,7 @@ export type Message = Action & { pid: string; key: number; step?: number }
 
 export type Refusal = 'full' | 'started' | 'name' | 'gone' | 'closed'
 
-export type HostCommand = 'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'lobby'
+export type HostCommand = 'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'tableVote' | 'lobby'
 
 export interface RoomInfo {
   game: OnlineGameId

@@ -9,14 +9,28 @@ npm test         # kural testleri
 npm run build    # dist klasörünü üretir
 ```
 
-Yayına almak için `dist` klasörünü Netlify Drop'a sürükleyin.
+Netlify'a GitHub reposundan bağlayın; ayarlar `netlify.toml` dosyasında. AI hakem sunucu fonksiyonu kullandığı için
+`dist` klasörünü elle sürüklerseniz çalışmaz, oyun oylamayla biter.
+
+## AI hakem
+
+20 Dolar Challenge sonunda listeleri resme çevirir ve kazananı seçer. Netlify AI Gateway kullanır, API anahtarı gerekmez.
+`npm run dev` ile çalışmaz; yerelde denemek için `npx netlify dev` kullanın.
+
+Netlify'da isteğe bağlı ortam değişkenleri:
+
+- `AI_CODE`: parti şifresi. Tanımlarsanız şifreyi bilmeyenler AI kullanamaz.
+- `AI_IMAGE_LIMIT`: ayda en fazla görsel, varsayılan 25. Bir görsel yaklaşık 6 Netlify kredisi.
+- `AI_TEXT_LIMIT`: ayda en fazla karar ve konu, varsayılan 200.
 
 Oda açmak tarayıcının şifreleme desteğini ister; bu yalnızca `localhost` ve `https` adreslerinde vardır.
 `npm run dev` adresini telefondan `http://192.168...` ile açarsanız tek telefon modu çalışır, odalar çalışmaz.
 
 ## Nerede ne var?
 
-- `src/data.ts`: kelimeler, konular, Yasak Kelime kartları
+- `src/topics.ts`: 20 Dolar Challenge konuları
+- `src/data.ts`: kelimeler, Bomba konuları, Yasak Kelime kartları
+- `netlify/functions/`: AI hakem ve görseller
 - `src/games/`: tek telefonlu oyunlar, her oyun bir dosya
 - `src/online/engine.ts`: oda kuralları ve puanlama; React'ten ve ağdan bağımsız
 - `src/online/room.ts`: bağlantı, davet linki, yeniden bağlanma
