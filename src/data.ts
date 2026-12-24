@@ -2,25 +2,6 @@
 
 const list = (s: string) => s.split(',')
 
-/** 20 Dolar Challenge konuları */
-export const THEMES: Record<string, string[]> = {
-  'Yılbaşı sofrası': list(
-    'Fırında hindi,İç pilav,Yaprak sarma,Çiğ köfte,Lahmacun,Mantı,Patates kızartması,Rus salatası,Humus,Midye dolma,Karışık kuruyemiş,Kestane,Baklava,Çikolatalı pasta,Meyve tabağı,Peynir tabağı,Sigara böreği,Köfte,Acılı ezme,Sıcak çikolata',
-  ),
-  'Hayalindeki tatil': list(
-    'Özel jet,Denize sıfır villa,Sınırsız açık büfe,Kişisel aşçı,Tekne turu,Dalış dersi,Kayak pisti,Sıcak hava balonu,Masaj,Çölde kamp,Kuzey ışıkları,Safari,Telefonsuz bir hafta,Lunapark,Sahilde konser,Sonsuzluk havuzu,Karavan,Geç çıkış hakkı,Kayıp olmayan bavul,Hiç güneş yanığı',
-  ),
-  'Issız ada ekibi': list(
-    'Usta balıkçı,Doktor,Marangoz,Komedyen,Aşçı,Gemi kaptanı,Çakmak,Dev çadır,Uydu telefonu,Eğitimli köpek,Sınırsız su,Gitar,Hamak,Olta takımı,Bir kasa makarna,Güneş paneli,Bıçak seti,Konuşan papağan,Harita,Şişme bot',
-  ),
-  'Süper güçler': list(
-    'Uçmak,Görünmezlik,Zamanı durdurmak,Zihin okumak,Işınlanmak,Hiç yorulmamak,Her dili konuşmak,Hayvanlarla konuşmak,Geleceği görmek,Süper hız,Kilo almadan yemek,Trafiği açmak,Hiç üşümemek,Şekil değiştirmek,Su altında nefes,Hafızayı silmek,Her şarkıyı söylemek,Şarjı bitmeyen telefon,Kendini kopyalamak,Hep park yeri bulmak',
-  ),
-  'Efsane parti': list(
-    'DJ,Canlı müzik,Karaoke,Disko topu,Havuz,Çatı katı,Havai fişek,Sis makinesi,Fotoğraf kabini,Dev ekran,Açık büfe,Langırt,Dans pisti,Şömine,Kostüm zorunluluğu,Anlayışlı komşular,Taksi derdi yok,Ertesi gün tatil,Temizlik ekibi,Sabah çorbası',
-  ),
-}
-
 /** Imposter ve Adam Asmaca kelimeleri */
 export const CATS: Record<string, string[]> = {
   Yılbaşı: list(

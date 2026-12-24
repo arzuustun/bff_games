@@ -1,18 +1,15 @@
-import { useState } from 'react'
-import { THEMES } from '../data'
+import { useEffect, useRef, useState } from 'react'
+import { type AiFailure, type Verdict, aiFailure, judgeLists } from '../lib/ai'
 import { useGame } from '../lib/hooks'
 import { clamp, cx, shuffle } from '../lib/utils'
 import { useApp } from '../store'
-import { Btn, Choices, Ghost, Go, Panel, RoundEnd, Stepper, TopBar } from '../ui'
-
-interface Wallet {
-  money: number
-  items: { name: string; price: number }[]
-}
+import type { Topic } from '../topics'
+import { Btn, Ghost, Go, Panel, RoundEnd, Stepper, TopBar } from '../ui'
+import { JudgeButtons, ListCards, TopicPicker, type Wallet } from './AuctionParts'
 
 interface State {
-  phase: 'setup' | 'sale' | 'vote' | 'end'
-  topic: string
+  phase: 'setup' | 'sale' | 'lists' | 'vote' | 'end'
+  topic: Topic
   queue: string[]
   slots: number
   wallets: Wallet[]
@@ -20,13 +17,16 @@ interface State {
   buyer: number | null
   votes: number[]
   winners: number[]
+  /** AI'ın çizdiği resimlerin adresleri */
+  pictures: (string | null)[]
+  verdict: Verdict | null
   /** Son satıştan önceki hali, geri almak için */
   undo: Pick<State, 'queue' | 'wallets'> | null
 }
 
 const initial = (): State => ({
   phase: 'setup',
-  topic: '',
+  topic: { title: '', goal: '', items: [] },
   queue: [],
   slots: 4,
   wallets: [],
@@ -34,42 +34,61 @@ const initial = (): State => ({
   buyer: null,
   votes: [],
   winners: [],
+  pictures: [],
+  verdict: null,
   undo: null,
 })
 
 export default function Auction() {
   const { players, addScore } = useApp()
   const [g, update] = useGame('auction', initial)
-  const [custom, setCustom] = useState('')
-  const [error, setError] = useState('')
-  const need = players.length * 2
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState<AiFailure | null>(null)
+  // Hakem karar verirken oyundan çıkılırsa sonuç yazılmasın
+  const alive = useRef(false)
+  useEffect(() => {
+    alive.current = true
+    return () => void (alive.current = false)
+  }, [])
 
+  const names = players.map((p) => p.name)
   const left = (w: Wallet) => g.slots - w.items.length
   /** Boş kalan her hak için en az 1 dolar ayrılır. */
   const maxBid = (w: Wallet) => (left(w) ? w.money - left(w) + 1 : 0)
 
-  const start = (topic: string, items: string[]) =>
+  const start = (topic: Topic) =>
     update({
       ...initial(),
       phase: 'sale',
       topic,
-      queue: shuffle(items),
-      slots: Math.min(4, Math.floor(items.length / players.length)),
+      queue: shuffle(topic.items),
+      slots: Math.min(4, Math.floor(topic.items.length / players.length)),
       wallets: players.map(() => ({ money: 20, items: [] })),
       votes: players.map(() => 0),
+      pictures: players.map(() => null),
     })
 
-  const startCustom = () => {
-    const items = [
-      ...new Set(
-        custom
-          .split(/[,\n]/)
-          .map((x) => x.trim())
-          .filter(Boolean),
-      ),
-    ]
-    if (items.length < need) setError(`Şu an ${items.length} ürün var, en az ${need} farklı ürün gerekiyor.`)
-    else start('Kendi listemiz', items)
+  const finish = (winners: number[], verdict: Verdict | null) => {
+    addScore(winners, 3)
+    update((d) => {
+      d.winners = winners
+      d.verdict = verdict
+      d.phase = 'end'
+    })
+  }
+
+  const callJudge = async () => {
+    setBusy(true)
+    setFailure(null)
+    try {
+      const lists = g.wallets.map((w) => w.items.map((x) => x.name))
+      const verdict = await judgeLists(g.topic, lists, (i, url) => alive.current && update((d) => void (d.pictures[i] = url)))
+      if (alive.current) finish([verdict.winner], verdict)
+    } catch (e) {
+      if (alive.current) setFailure(aiFailure(e))
+    } finally {
+      if (alive.current) setBusy(false)
+    }
   }
 
   const sell = () =>
@@ -81,7 +100,7 @@ export default function Auction() {
       w.money -= d.price
       d.price = 1
       d.buyer = null
-      if (d.wallets.every((x) => x.items.length === d.slots)) d.phase = 'vote'
+      if (d.wallets.every((x) => x.items.length === d.slots)) d.phase = 'lists'
     })
 
   const undo = () =>
@@ -95,25 +114,8 @@ export default function Auction() {
       <>
         <TopBar safe title="20 Dolar Challenge" />
         <h2>Konu seçin</h2>
-        <p>Ürünler tek tek çıkar, sesli pazarlık edersiniz. Parası yeten alır, sonunda en iyi listeyi masa oylar.</p>
-        <Choices
-          t="topic"
-          layout="stack"
-          options={Object.keys(THEMES).map((x) => ({ value: x, label: x }))}
-          onPick={(x) => start(x, THEMES[x])}
-        />
-        <h3>Ya da kendi listeniz</h3>
-        <textarea
-          rows={4}
-          aria-label="Kendi ürün listeniz"
-          placeholder="Virgülle ayırın: Ali'nin arabası, bedava pizza, ..."
-          value={custom}
-          onChange={(e) => setCustom(e.target.value)}
-        />
-        <p role="status">{error || `En az ${need} ürün yazın.`}</p>
-        <Go t="custom" onClick={startCustom}>
-          Kendi listemizle oyna
-        </Go>
+        <p>Herkesin 20 doları var. Ürünler tek tek çıkar, sesli pazarlık edersiniz. Göreve en uygun listeyi kuran kazanır.</p>
+        <TopicPicker players={players.length} onPick={start} />
       </>
     )
 
@@ -121,7 +123,8 @@ export default function Auction() {
     const top = Math.max(...g.wallets.map(maxBid))
     return (
       <>
-        <TopBar title={g.topic} />
+        <TopBar title={g.topic.title} />
+        <p>{g.topic.goal}</p>
         <Panel className="lot">
           <p>Satışta</p>
           <div className="big">{g.queue[0]}</div>
@@ -181,6 +184,23 @@ export default function Auction() {
     )
   }
 
+  if (g.phase === 'lists')
+    return (
+      <>
+        <TopBar title="Listeler hazır" />
+        <h2>En iyi liste kimin?</h2>
+        <p>{g.topic.goal}</p>
+        <JudgeButtons
+          busy={busy}
+          failure={failure}
+          onJudge={() => void callJudge()}
+          onVote={() => update((d) => void (d.phase = 'vote'))}
+        />
+        <ListCards names={names} wallets={g.wallets} pictures={g.pictures} waiting={busy} />
+        {!busy && <Ghost onClick={undo}>Son satışı geri al</Ghost>}
+      </>
+    )
+
   if (g.phase === 'vote') {
     const total = g.votes.reduce((a, b) => a + b, 0)
     return (
@@ -211,19 +231,17 @@ export default function Auction() {
           disabled={!total}
           onClick={() => {
             const best = Math.max(...g.votes)
-            const winners = g.votes.flatMap((v, i) => (v === best ? [i] : []))
-            addScore(winners, 3)
-            update((d) => {
-              d.winners = winners
-              d.phase = 'end'
-            })
+            finish(
+              g.votes.flatMap((v, i) => (v === best ? [i] : [])),
+              null,
+            )
           }}
         >
           Kazananı açıkla
         </Go>
         <div className="row">
           <Ghost onClick={() => update((d) => void d.votes.fill(0))}>Oyları sıfırla</Ghost>
-          <Ghost onClick={undo}>Son satışı geri al</Ghost>
+          <Ghost onClick={() => update((d) => void (d.phase = 'lists'))}>Hakeme dön</Ghost>
         </div>
       </>
     )
@@ -233,10 +251,12 @@ export default function Auction() {
     <>
       <TopBar safe title="Sonuç" />
       <Panel center>
-        <p>Gecenin en iyi pazarlıkçısı</p>
+        <p>{g.verdict ? 'Hakemin kararı' : 'Gecenin en iyi pazarlıkçısı'}</p>
         <h2>{g.winners.map((i) => players[i].name).join(' ve ')}</h2>
+        {g.verdict && <p>{g.verdict.reason}</p>}
         <p>+3 puan</p>
       </Panel>
+      <ListCards names={names} wallets={g.wallets} pictures={g.pictures} verdict={g.verdict} />
       <RoundEnd again="Yeni konu" onAgain={() => update(initial())} />
     </>
   )

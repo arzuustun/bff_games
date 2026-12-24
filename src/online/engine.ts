@@ -2,9 +2,12 @@
  * Oda kuralları. Ağdan ve React'ten bağımsızdır: odayı alır, değiştirir.
  * İleride ASP.NET Core sunucusuna taşınacak kısım burasıdır.
  */
-import { CATS, THEMES } from '../data'
+import type { Wallet } from '../games/AuctionParts'
+import type { Verdict } from '../lib/ai'
+import { CATS } from '../data'
 import { isLetters, random, sameName, scoreGuess, shuffle } from '../lib/utils'
-import type { HostCommand, Message, Phase, Refusal, Room, View, Wallet } from './types'
+import { TOPICS } from '../topics'
+import type { HostCommand, Message, Phase, Refusal, Room, View } from './types'
 
 export const MIXED = 'Karışık'
 const TALK_MS = 180_000
@@ -148,6 +151,9 @@ export function command(room: Room, c: HostCommand) {
     case 'endWord':
       if (room.phase === 'play') endWord(room)
       break
+    case 'tableVote':
+      if (room.phase === 'lists' && !room.auction!.judging) enter(room, 'best')
+      break
     case 'lobby':
       room.imposter = room.word = room.auction = undefined
       enter(room, 'lobby')
@@ -220,7 +226,9 @@ function endWord(room: Room) {
 }
 
 function beginAuction(room: Room) {
-  const queue = shuffle(THEMES[room.options.topic])
+  // Kısa bir özel liste kalabalık odaya yetmezse hazır konuya dön.
+  if (room.options.topic.items.length < room.players.length) room.options.topic = TOPICS[0]
+  const queue = shuffle(room.options.topic.items)
   room.auction = {
     queue,
     slots: Math.min(4, Math.floor(queue.length / room.players.length)),
@@ -233,6 +241,10 @@ function beginAuction(room: Room) {
     votes: room.players.map(() => null),
     counts: [],
     winners: [],
+    judging: false,
+    failure: null,
+    pictures: room.players.map(() => null),
+    verdict: null,
   }
   enter(room, 'bid', LOT_MS)
 }
@@ -242,7 +254,7 @@ export function advance(room: Room, now = Date.now()): boolean {
   const g = room.auction
   if (!g || room.end == null || room.end > now) return false
   if (room.phase === 'sold') {
-    if (g.wallets.every((w) => !slotsLeft(g.slots, w))) enter(room, 'best')
+    if (g.wallets.every((w) => !slotsLeft(g.slots, w))) enter(room, 'lists')
     else {
       g.bid = 0
       g.bidder = null
@@ -271,12 +283,22 @@ export function advance(room: Room, now = Date.now()): boolean {
           w.money--
         }
       g.gifted = true
-      enter(room, 'best')
+      enter(room, 'lists')
       return true
     }
   }
   enter(room, 'sold', SOLD_MS)
   return true
+}
+
+/** AI hakemin kararını uygular. */
+export function applyVerdict(room: Room, verdict: Verdict) {
+  const g = room.auction!
+  g.judging = false
+  g.verdict = verdict
+  g.winners = [verdict.winner]
+  addScore(room, g.winners, 3)
+  enter(room, 'end')
 }
 
 /** Oyuncu i'nin görmesine izin verilen bilgiler. Gizli kelime buradan sızmamalı. */
@@ -288,7 +310,8 @@ export function viewFor(room: Room, i: number): View {
     phase,
     game: room.game,
     seats: room.seats,
-    options: room.options,
+    // Çıkacak ürünler önceden görünmesin
+    options: { ...room.options, topic: { ...room.options.topic, items: [] } },
     me: i,
     players: room.players.map(({ name, score, online }) => ({ name, score, online })),
   }
@@ -325,8 +348,8 @@ export function viewFor(room: Room, i: number): View {
     if (over) view.word.order = word.order
   }
   if (auction) {
-    const { wallets, slots, bid, bidder, last, gifted } = auction
-    view.auction = { wallets, slots, bid, bidder, last, gifted }
+    const { wallets, slots, bid, bidder, last, gifted, judging, failure, pictures, verdict } = auction
+    view.auction = { wallets, slots, bid, bidder, last, gifted, judging, failure, pictures, verdict }
     if (phase === 'bid') view.auction.item = auction.queue[0]
     if (over) view.auction.result = { winners: auction.winners, counts: auction.counts }
   }

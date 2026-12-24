@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator'
 import { useMemo, useState } from 'react'
-import { CATS, THEMES } from '../data'
+import { CATS } from '../data'
+import { TopicPicker } from '../games/AuctionParts'
 import { GAMES, ONLINE_GAMES, ONLINE_MIN, gameById } from '../games/meta'
 import { useApp } from '../store'
 import { Avatar, Btn, Choices, Ghost, Go, Panel, ScoreBoard, Stepper } from '../ui'
@@ -112,7 +113,7 @@ function Invite() {
 }
 
 function GameOptions() {
-  const { game, options, players } = useView()
+  const { game, options, players, seats } = useView()
   const same = (list: string[]) => list.map((x) => ({ value: x, label: x }))
   if (game === 'word')
     return (
@@ -131,7 +132,10 @@ function GameOptions() {
     return (
       <>
         <h3>Konu</h3>
-        <Choices t="topic" value={options.topic} options={same(Object.keys(THEMES))} onPick={(x) => setOption('topic', x)} />
+        <p>
+          Seçili: <b>{options.topic.title}</b>
+        </p>
+        <TopicPicker players={seats} selected={options.topic.title} onPick={(x) => setOption('topic', x)} />
       </>
     )
   return (
