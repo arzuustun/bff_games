@@ -1,0 +1,334 @@
+/**
+ * Oda kuralları. Ağdan ve React'ten bağımsızdır: odayı alır, değiştirir.
+ * İleride ASP.NET Core sunucusuna taşınacak kısım burasıdır.
+ */
+import { CATS, THEMES } from '../data'
+import { isLetters, random, sameName, scoreGuess, shuffle } from '../lib/utils'
+import type { HostCommand, Message, Phase, Refusal, Room, View, Wallet } from './types'
+
+export const MIXED = 'Karışık'
+const TALK_MS = 180_000
+const LOT_MS = 12_000
+const RAISE_MS = 7_000
+const SOLD_MS = 2_500
+
+const indexes = (room: Room) => [...room.players.keys()]
+const addScore = (room: Room, who: number[], points: number) => who.forEach((i) => (room.players[i].score += points))
+const slotsLeft = (slots: number, w: Wallet) => slots - w.items.length
+
+/** Boş kalan her hak için en az 1 dolar ayrılır. */
+export const maxBid = (slots: number, w: Wallet) => (slotsLeft(slots, w) ? w.money - slotsLeft(slots, w) + 1 : 0)
+
+function enter(room: Room, phase: Phase, ms?: number) {
+  room.phase = phase
+  room.step++
+  room.end = ms ? Date.now() + ms : null
+}
+
+function pick(room: Room, pool: string[]): string {
+  let fresh = pool.filter((x) => !room.used.includes(x))
+  if (!fresh.length) {
+    room.used = room.used.filter((x) => !pool.includes(x))
+    fresh = pool
+  }
+  const choice = fresh[random(fresh.length)]
+  room.used.push(choice)
+  return choice
+}
+
+export const newPlayer = (pid: string, name: string) => ({ pid, name, score: 0, online: true, lastKey: 0 })
+
+/** Bir telefondan gelen mesajı işler. changed: herkese yeni görünüm gönderilmeli. */
+export function handle(room: Room, m: Message): { changed: boolean; refuse?: Refusal } {
+  const same = { changed: false }
+  const i = room.players.findIndex((p) => p.pid === m.pid)
+  const p = room.players[i]
+
+  if (m.t === 'join') {
+    const name = String(m.name ?? '')
+      .trim()
+      .slice(0, 16)
+    if (!name || !/^[a-z0-9]{12}$/.test(m.pid)) return same
+    if (p) p.online = true
+    else {
+      if (room.phase !== 'lobby') return { changed: false, refuse: 'started' }
+      if (room.players.length >= room.seats) return { changed: false, refuse: 'full' }
+      if (room.players.some((x) => sameName(x.name, name))) return { changed: false, refuse: 'name' }
+      room.players.push(newPlayer(m.pid, name))
+    }
+    return { changed: true }
+  }
+
+  if (!p) return m.t === 'hi' ? { changed: false, refuse: 'gone' } : same
+  if (m.t === 'off') {
+    p.online = false
+    return { changed: true }
+  }
+  if (m.t === 'bye') {
+    if (room.phase === 'lobby' && i > 0) room.players.splice(i, 1)
+    else p.online = false
+    return { changed: true }
+  }
+  p.online = true
+  if (m.t === 'hi') return { changed: true }
+  if (m.key <= p.lastKey || m.step !== room.step) return same
+  p.lastKey = m.key
+  return { changed: play(room, i, m) }
+}
+
+/** Oyun hamleleri. Geçersiz hamle hiçbir şeyi değiştirmez. */
+function play(room: Room, i: number, m: Message): boolean {
+  const { imposter, word, auction } = room
+  switch (m.t) {
+    case 'ready':
+      if (room.phase !== 'role' || !imposter) return false
+      imposter.ready[i] = true
+      if (imposter.ready.every(Boolean)) enter(room, 'talk', TALK_MS)
+      return true
+    case 'vote': {
+      const votes = room.phase === 'vote' ? imposter?.votes : room.phase === 'best' ? auction?.votes : undefined
+      if (!votes || m.to === i || !room.players[m.to]) return false
+      votes[i] = m.to
+      if (votes.every((v) => v != null)) countVotes(room)
+      return true
+    }
+    case 'guess':
+      if (room.phase !== 'guess' || !imposter || i !== imposter.caught || !imposter.options.includes(m.word)) return false
+      endImposter(room, m.word === imposter.word)
+      return true
+    case 'word':
+      if (room.phase !== 'set' || !word || i !== word.setter) return false
+      if (typeof m.word !== 'string' || m.word.length < 4 || m.word.length > 7 || !isLetters(m.word)) return false
+      word.word = m.word
+      enter(room, 'play')
+      return true
+    case 'try':
+      if (room.phase !== 'play' || !word || i === word.setter || word.status[i]) return false
+      if (typeof m.word !== 'string' || m.word.length !== word.word.length || !isLetters(m.word)) return false
+      word.guesses[i].push(m.word)
+      if (m.word === word.word) {
+        word.status[i] = 'found'
+        word.order.push(i)
+      } else if (word.guesses[i].length >= room.options.tries) word.status[i] = 'out'
+      if (indexes(room).every((x) => x === word.setter || word.status[x])) endWord(room)
+      return true
+    case 'bid':
+      if (room.phase !== 'bid' || !auction || auction.bidder === i) return false
+      if (!Number.isInteger(m.amount) || m.amount <= auction.bid || m.amount > maxBid(auction.slots, auction.wallets[i])) return false
+      auction.bid = m.amount
+      auction.bidder = i
+      room.end = Date.now() + RAISE_MS
+      return true
+    default:
+      return false
+  }
+}
+
+/** Oda sahibinin düğmeleri */
+export function command(room: Room, c: HostCommand) {
+  switch (c) {
+    case 'begin':
+      room.imposter = room.word = room.auction = undefined
+      if (room.game === 'imposter') beginImposter(room)
+      else if (room.game === 'word') beginWord(room)
+      else beginAuction(room)
+      break
+    case 'talk':
+      if (room.phase === 'role') enter(room, 'talk', TALK_MS)
+      break
+    case 'ballot':
+      if (room.phase === 'talk') enter(room, 'vote')
+      break
+    case 'count':
+      if (room.phase === 'vote' || room.phase === 'best') countVotes(room)
+      break
+    case 'skipGuess':
+      if (room.phase === 'guess') endImposter(room, false)
+      break
+    case 'endWord':
+      if (room.phase === 'play') endWord(room)
+      break
+    case 'lobby':
+      room.imposter = room.word = room.auction = undefined
+      enter(room, 'lobby')
+  }
+}
+
+function beginImposter(room: Room) {
+  const category = room.options.category === MIXED ? shuffle(Object.keys(CATS))[0] : room.options.category
+  const ids = indexes(room)
+  room.imposter = {
+    category,
+    word: pick(room, CATS[category]),
+    imposters: shuffle(ids).slice(0, ids.length > 5 ? room.options.imposters : 1),
+    first: random(ids.length),
+    ready: ids.map(() => false),
+    votes: ids.map(() => null),
+    counts: [],
+    caught: null,
+    options: [],
+    escaped: false,
+  }
+  enter(room, 'role')
+}
+
+function countVotes(room: Room) {
+  const g = room.phase === 'best' ? room.auction! : room.imposter!
+  g.counts = indexes(room).map((i) => g.votes.filter((v) => v === i).length)
+  const most = Math.max(...g.counts)
+  const top = indexes(room).filter((i) => most > 0 && g.counts[i] === most)
+  if (room.phase === 'best') {
+    room.auction!.winners = top
+    addScore(room, top, 3)
+    enter(room, 'end')
+    return
+  }
+  const game = room.imposter!
+  // Eşitlikte kimse yakalanmaz.
+  game.caught = top.length === 1 ? top[0] : null
+  if (game.caught != null && game.imposters.includes(game.caught)) {
+    game.options = shuffle([game.word, ...shuffle(CATS[game.category].filter((w) => w !== game.word)).slice(0, 7)])
+    enter(room, 'guess')
+  } else endImposter(room, true)
+}
+
+function endImposter(room: Room, escaped: boolean) {
+  const g = room.imposter!
+  g.escaped = escaped
+  if (escaped) addScore(room, g.imposters, 2)
+  else
+    addScore(
+      room,
+      indexes(room).filter((i) => !g.imposters.includes(i)),
+      1,
+    )
+  enter(room, 'end')
+}
+
+function beginWord(room: Room) {
+  const setter = room.nextSetter % room.players.length
+  room.nextSetter = setter + 1
+  room.word = { setter, word: '', guesses: room.players.map(() => []), status: room.players.map(() => ''), order: [] }
+  enter(room, 'set')
+}
+
+function endWord(room: Room) {
+  const { order, setter } = room.word!
+  order.forEach((i, k) => addScore(room, [i], k === 0 ? 3 : 2))
+  if (!order.length) addScore(room, [setter], 3)
+  enter(room, 'end')
+}
+
+function beginAuction(room: Room) {
+  const queue = shuffle(THEMES[room.options.topic])
+  room.auction = {
+    queue,
+    slots: Math.min(4, Math.floor(queue.length / room.players.length)),
+    wallets: room.players.map(() => ({ money: 20, items: [] })),
+    bid: 0,
+    bidder: null,
+    passes: 0,
+    last: null,
+    gifted: false,
+    votes: room.players.map(() => null),
+    counts: [],
+    winners: [],
+  }
+  enter(room, 'bid', LOT_MS)
+}
+
+/** Süresi dolan açık artırma adımını ilerletir. Bir şey değiştiyse true döner. */
+export function advance(room: Room, now = Date.now()): boolean {
+  const g = room.auction
+  if (!g || room.end == null || room.end > now) return false
+  if (room.phase === 'sold') {
+    if (g.wallets.every((w) => !slotsLeft(g.slots, w))) enter(room, 'best')
+    else {
+      g.bid = 0
+      g.bidder = null
+      enter(room, 'bid', LOT_MS)
+    }
+    return true
+  }
+  if (room.phase !== 'bid') return false
+
+  const name = g.queue.shift()!
+  if (g.bidder != null) {
+    const w = g.wallets[g.bidder]
+    w.items.push({ name, price: g.bid })
+    w.money -= g.bid
+    g.passes = 0
+    g.last = { name, buyer: g.bidder, price: g.bid }
+  } else {
+    g.queue.push(name)
+    g.passes++
+    g.last = { name, buyer: null, price: 0 }
+    if (g.passes >= g.queue.length) {
+      // Bütün ürünler geçildi: kalanları dağıt ki oyun bitebilsin.
+      for (const w of g.wallets)
+        while (slotsLeft(g.slots, w)) {
+          w.items.push({ name: g.queue.shift()!, price: 1 })
+          w.money--
+        }
+      g.gifted = true
+      enter(room, 'best')
+      return true
+    }
+  }
+  enter(room, 'sold', SOLD_MS)
+  return true
+}
+
+/** Oyuncu i'nin görmesine izin verilen bilgiler. Gizli kelime buradan sızmamalı. */
+export function viewFor(room: Room, i: number): View {
+  const { phase, imposter, word, auction } = room
+  const view: View = {
+    version: room.version,
+    step: room.step,
+    phase,
+    game: room.game,
+    seats: room.seats,
+    options: room.options,
+    me: i,
+    players: room.players.map(({ name, score, online }) => ({ name, score, online })),
+  }
+  if (room.end != null) view.left = Math.max(0, room.end - Date.now())
+  const over = phase === 'end'
+
+  if (phase === 'vote' || phase === 'best') {
+    const { votes } = phase === 'vote' ? imposter! : auction!
+    view.voted = votes.map((v) => v != null)
+    view.myVote = votes[i]
+  }
+  if (imposter) {
+    const isImposter = imposter.imposters.includes(i)
+    view.imposter = {
+      category: imposter.category,
+      first: imposter.first,
+      ready: imposter.ready,
+      isImposter,
+      word: isImposter && !over ? null : imposter.word,
+    }
+    if (phase === 'guess' || over) view.imposter.caught = imposter.caught
+    if (phase === 'guess' && i === imposter.caught) view.imposter.options = imposter.options
+    if (over) view.imposter.result = { imposters: imposter.imposters, escaped: imposter.escaped, counts: imposter.counts }
+  }
+  if (word) {
+    const open = over || i === word.setter
+    view.word = {
+      setter: word.setter,
+      length: word.word.length,
+      word: open ? word.word : null,
+      status: word.status,
+      rows: word.guesses.map((list, k) => list.map((w) => ({ word: open || k === i ? w : '', marks: scoreGuess(w, word.word) }))),
+    }
+    if (over) view.word.order = word.order
+  }
+  if (auction) {
+    const { wallets, slots, bid, bidder, last, gifted } = auction
+    view.auction = { wallets, slots, bid, bidder, last, gifted }
+    if (phase === 'bid') view.auction.item = auction.queue[0]
+    if (over) view.auction.result = { winners: auction.winners, counts: auction.counts }
+  }
+  return view
+}

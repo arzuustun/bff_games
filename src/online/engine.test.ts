@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest'
+import { countSolutions, findErrors, makePuzzle } from '../lib/puzzle'
+import { scoreGuess } from '../lib/utils'
+import { MIXED, advance, command, handle, newPlayer, viewFor } from './engine'
+import type { Action, Room } from './types'
+
+const pid = (i: number) => `oyuncu${String(i).padStart(6, '0')}`
+const makeRoom = (n: number, game: Room['game']): Room => ({
+  id: 'oda',
+  secret: '',
+  relay: 0,
+  version: 1,
+  step: 1,
+  seats: n,
+  game,
+  phase: 'lobby',
+  end: null,
+  nextSetter: 0,
+  used: [],
+  savedAt: 0,
+  options: { category: MIXED, imposters: 1, topic: 'Süper güçler', tries: 4 },
+  players: [...Array(n).keys()].map((i) => newPlayer(pid(i), `Oyuncu ${i}`)),
+})
+let key = 1
+const act = (room: Room, i: number, a: Action) => handle(room, { ...a, pid: pid(i), key: key++, step: room.step })
+
+describe('Kelime puanlama', () => {
+  it('tekrarlanan harfi fazladan işaretlemez', () => {
+    expect(scoreGuess('TAPAK', 'KİTAP').join('')).toBe('snsys')
+    expect(scoreGuess('KİTAP', 'KİTAP').join('')).toBe('yyyyy')
+  })
+})
+
+describe('İkili', () => {
+  it.each([0, 1, 2])('zorluk %i: tek çözümlü ve kurallara uygun', (level) => {
+    for (let n = 0; n < 10; n++) {
+      const p = makePuzzle(level)
+      expect(countSolutions(p.givens, p.signs)).toBe(1)
+      expect(findErrors(p.solution, p.signs).size).toBe(0)
+    }
+  })
+})
+
+describe('Oda', () => {
+  it('dolu odayı, aynı ismi ve tanınmayan oyuncuyu geri çevirir', () => {
+    const room = makeRoom(2, 'word')
+    expect(act(room, 5, { t: 'join', name: 'Yeni' }).refuse).toBe('full')
+    room.seats = 3
+    expect(act(room, 5, { t: 'join', name: 'oyuncu 1' }).refuse).toBe('name')
+    expect(act(room, 5, { t: 'hi' }).refuse).toBe('gone')
+    expect(act(room, 5, { t: 'join', name: 'Yeni' }).changed).toBe(true)
+  })
+})
+
+describe('Imposter', () => {
+  const start = () => {
+    const room = makeRoom(4, 'imposter')
+    command(room, 'begin')
+    return { room, bad: room.imposter!.imposters[0], word: room.imposter!.word }
+  }
+
+  it('imposter kelimeyi, diğerleri imposterı göremez', () => {
+    const { room, bad, word } = start()
+    for (const phase of ['role', 'talk', 'vote'] as const) {
+      room.phase = phase
+      room.players.forEach((_, i) => {
+        const v = viewFor(room, i)
+        expect(v.imposter!.word).toBe(i === bad ? null : word)
+        expect(v.imposter!.result).toBeUndefined()
+        if (i === bad) expect(JSON.stringify(v)).not.toContain(`"${word}"`)
+      })
+    }
+  })
+
+  it('yakalanan imposter kelimeyi bilemezse masa kazanır', () => {
+    const { room, bad, word } = start()
+    room.players.forEach((_, i) => act(room, i, { t: 'ready' }))
+    command(room, 'ballot')
+    room.players.forEach((_, i) => act(room, i, { t: 'vote', to: i === bad ? (bad + 1) % 4 : bad }))
+    expect(room.phase).toBe('guess')
+    act(room, bad, { t: 'guess', word: room.imposter!.options.find((w) => w !== word)! })
+    expect(room.players.map((p) => p.score)).toEqual(room.players.map((_, i) => (i === bad ? 0 : 1)))
+  })
+
+  it('kendine oyu ve eski adımın hamlesini saymaz', () => {
+    const { room } = start()
+    room.phase = 'vote'
+    expect(act(room, 0, { t: 'vote', to: 0 }).changed).toBe(false)
+    expect(handle(room, { t: 'vote', to: 1, pid: pid(0), key: key++, step: room.step - 1 }).changed).toBe(false)
+  })
+})
+
+describe('Kelime Bulmaca', () => {
+  it('ilk bulan 3, sonraki 2 puan alır ve kelime sızmaz', () => {
+    const room = makeRoom(3, 'word')
+    command(room, 'begin')
+    act(room, 0, { t: 'word', word: 'KİTAP' })
+    act(room, 1, { t: 'try', word: 'KALEM' })
+    expect(JSON.stringify(viewFor(room, 2))).not.toMatch(/KİTAP|KALEM/)
+    act(room, 2, { t: 'try', word: 'KİTAP' })
+    act(room, 1, { t: 'try', word: 'KİTAP' })
+    expect(room.phase).toBe('end')
+    expect(room.players.map((p) => p.score)).toEqual([0, 2, 3])
+  })
+})
+
+describe('20 Dolar', () => {
+  it('parası yetmeyen teklifi reddeder', () => {
+    const room = makeRoom(3, 'auction')
+    command(room, 'begin')
+    expect(act(room, 0, { t: 'bid', amount: 18 }).changed).toBe(false)
+    expect(act(room, 0, { t: 'bid', amount: 17 }).changed).toBe(true)
+    expect(act(room, 1, { t: 'bid', amount: 17 }).changed).toBe(false)
+  })
+
+  it.each([false, true])('her durumda oylamaya ulaşır (teklif var: %s)', (bidding) => {
+    const room = makeRoom(5, 'auction')
+    command(room, 'begin')
+    for (let n = 0; n < 200 && room.phase !== 'best'; n++) {
+      if (bidding && room.phase === 'bid') act(room, n % 5, { t: 'bid', amount: 1 })
+      advance(room, Infinity)
+    }
+    expect(room.phase).toBe('best')
+    for (const w of room.auction!.wallets) {
+      expect(w.items).toHaveLength(4)
+      expect(w.money + w.items.reduce((sum, x) => sum + x.price, 0)).toBe(20)
+    }
+  })
+})
