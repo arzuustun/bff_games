@@ -84,20 +84,30 @@ function PlayerRow({ index, onRemove, onMessage }: { index: number; onRemove(): 
   return (
     <li>
       <Avatar name={player.name} color={player.color} />
-      <input
-        data-t="rename"
-        data-v={index}
-        aria-label={`${index + 1}. oyuncunun ismi`}
-        defaultValue={player.name}
-        maxLength={16}
-        autoComplete="off"
-        autoCapitalize="words"
-        enterKeyHint="done"
-        onFocus={(e) => e.target.select()}
-        onBlur={(e) => rename(e.target)}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-      />
-      {player.score > 0 && <small>{player.score} puan</small>}
+      <span>
+        {/* data-value: kutu, içindeki isim kadar genişlesin */}
+        <span className="fit" data-value={player.name}>
+          <input
+            data-t="rename"
+            data-v={index}
+            size={1}
+            aria-label={`${index + 1}. oyuncunun ismi`}
+            defaultValue={player.name}
+            maxLength={16}
+            autoComplete="off"
+            autoCapitalize="words"
+            enterKeyHint="done"
+            onFocus={(e) => e.target.select()}
+            onInput={(e) => (e.currentTarget.parentElement!.dataset.value = e.currentTarget.value)}
+            onBlur={(e) => {
+              rename(e.target)
+              e.target.parentElement!.dataset.value = e.target.value
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+        </span>
+        {player.score > 0 && <small>{player.score} puan</small>}
+      </span>
       <Btn t="remove" v={index} className="x" aria-label={`${player.name} oyuncusunu çıkar`} onClick={onRemove}>
         ✕
       </Btn>
@@ -148,7 +158,7 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
       )}
       {removed && (
         <div className="top">
-          <span>{removed.player.name} çıkarıldı</span>
+          <span className="gone">{removed.player.name} çıkarıldı</span>
           <Btn
             t="restore"
             onClick={() => {
