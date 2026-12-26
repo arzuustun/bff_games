@@ -244,11 +244,14 @@ function ManyPhonesHome() {
   const { myName, setMyName, seats, setSeats } = useApp()
   const [message, setMessage] = useState('')
   const [saved, setSaved] = useState(savedRoom)
-  const open = (id: OnlineGameId, title: string) => {
+  const open = (id: OnlineGameId) => {
     if (!myName.trim()) setMessage('Önce ismini yaz.')
-    else if (seats < ONLINE_MIN[id]) setMessage(`${title} için en az ${ONLINE_MIN[id]} kişi seçin.`)
     else if (!canHost()) setMessage('Bu tarayıcıda oda açılamıyor. Sayfayı https adresinden açın.')
-    else return void createRoom(id)
+    else {
+      // Seçilen sayı oyuna yetmiyorsa sormadan yükselt.
+      setSeats(Math.max(seats, ONLINE_MIN[id]))
+      return void createRoom(id)
+    }
     scrollTo({ top: 0 })
   }
   return (
@@ -299,7 +302,7 @@ function ManyPhonesHome() {
       <div className="games">
         {GAMES.map((g) => {
           const id = ONLINE_GAMES.find((x) => x === g.id)
-          return id && <GameCard key={id} game={g} onClick={() => open(id, g.title)} />
+          return id && <GameCard key={id} game={g} onClick={() => open(id)} />
         })}
       </div>
       <p>Bomba, Yasak Kelime, Adam Asmaca, Alnımda Ne Var? ve İkili şimdilik tek telefonla oynanıyor.</p>

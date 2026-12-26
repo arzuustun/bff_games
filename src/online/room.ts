@@ -1,7 +1,7 @@
 /** Bağlantı katmanı: MQTT, oda sahibi ve katılan telefonların durumu. */
 import type { MqttClient } from 'mqtt'
 import { create } from 'zustand'
-import type { OnlineGameId } from '../games/meta'
+import { ONLINE_MIN, type OnlineGameId } from '../games/meta'
 import { aiFailure, judgeLists } from '../lib/ai'
 import { clamp, load, store } from '../lib/utils'
 import { MAX_PLAYERS, useApp } from '../store'
@@ -362,9 +362,14 @@ export async function callJudge() {
   broadcast()
 }
 
-export const setGame = (game: OnlineGameId) => change((r) => void (r.game = game))
+export const setGame = (game: OnlineGameId) =>
+  change((r) => {
+    r.game = game
+    // Yoksa oda dolu görünür ama oyun başlamaz.
+    r.seats = Math.max(r.seats, ONLINE_MIN[game])
+  })
 export const setOption = <K extends keyof Options>(key: K, value: Options[K]) => change((r) => void (r.options[key] = value))
-export const changeSeats = (d: number) => change((r) => void (r.seats = clamp(r.seats + d, Math.max(2, r.players.length), MAX_PLAYERS)))
+export const changeSeats = (d: number) => change((r) => void (r.seats = clamp(r.seats + d, Math.max(ONLINE_MIN[r.game], r.players.length), MAX_PLAYERS)))
 export const kick = (i: number) =>
   change((r) => {
     const [p] = r.players.splice(i, 1)

@@ -93,6 +93,7 @@ export const GAMES: GameMeta[] = [
 
 export const gameById = (id: GameId) => GAMES.find((g) => g.id === id)!
 
-/** Herkesin kendi telefonundan oynayabildiği oyunlar ve en az kişi sayıları */
-export const ONLINE_MIN: Record<OnlineGameId, number> = { auction: 3, imposter: 3, word: 2, vampire: 4 }
-export const ONLINE_GAMES = Object.keys(ONLINE_MIN) as OnlineGameId[]
+/** Herkesin kendi telefonundan oynayabildiği oyunlar */
+export const ONLINE_GAMES: OnlineGameId[] = ['auction', 'imposter', 'word', 'vampire']
+/** En az kişi sayısı iki biçimde de aynıdır */
+export const ONLINE_MIN = Object.fromEntries(ONLINE_GAMES.map((id) => [id, gameById(id).min])) as Record<OnlineGameId, number>
