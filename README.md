@@ -16,12 +16,14 @@ Build komutu `npm run build`, deploy komutu `npx wrangler deploy`; kalan ayarlar
 AI hakem Workers AI kullanır, API anahtarı gerekmez. Parti şifresi için Worker ayarlarına `AI_CODE` adlı bir **Secret** ekleyin.
 `AI_IMAGE_LIMIT` (varsayılan 100) ve `AI_TEXT_LIMIT` (varsayılan 200) burada günlük sınırdır.
 
+## Netlify'da yayın
+
 Netlify'a GitHub reposundan bağlayın; ayarlar `netlify.toml` dosyasında. AI hakem sunucu fonksiyonu kullandığı için
 `dist` klasörünü elle sürüklerseniz çalışmaz, oyun oylamayla biter.
 
 ## AI hakem
 
-20 Dolar Challenge sonunda listeleri resme çevirir ve kazananı seçer. Netlify AI Gateway kullanır, API anahtarı gerekmez.
+20 Dolar Challenge sonunda listeleri resme çevirir ve kazananı seçer. Netlify'da AI Gateway, Cloudflare'de Workers AI kullanır; API anahtarı gerekmez.
 `npm run dev` ile çalışmaz; yerelde denemek için `npx netlify dev` kullanın.
 
 Netlify'da isteğe bağlı ortam değişkenleri:
