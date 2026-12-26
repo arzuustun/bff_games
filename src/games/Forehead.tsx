@@ -88,7 +88,7 @@ export default function Forehead() {
     case 'setup':
       return (
         <>
-          <TopBar safe title="Alnımda Ne Var?" />
+          <TopBar title="Alnımda Ne Var?" />
           <Panel>
             <p>Sırası gelen telefonu ekranı arkadaşlarına bakacak şekilde alnına tutar. Diğerleri kelimeyi söylemeden anlatır.</p>
             <p>
@@ -158,7 +158,7 @@ export default function Forehead() {
     case 'end':
       return (
         <>
-          <TopBar safe title="Tur bitti" />
+          <TopBar title="Tur bitti" />
           <RoundEnd again="Yeniden oyna" onAgain={() => update(initial())} />
         </>
       )

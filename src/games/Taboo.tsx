@@ -75,7 +75,7 @@ export default function Taboo() {
       const ok = members(0).length > 1 && members(1).length > 1
       return (
         <>
-          <TopBar safe title="Yasak Kelime" />
+          <TopBar title="Yasak Kelime" />
           <h2>Takımlar</h2>
           <p>Takımını değiştirmek için isme dokunun.</p>
           <div className="row" style={{ alignItems: 'start' }}>
@@ -211,7 +211,7 @@ export default function Taboo() {
       const [a, b] = g.scores
       return (
         <>
-          <TopBar safe title="Sonuç" />
+          <TopBar title="Sonuç" />
           <Panel center>
             <h2>{a === b ? 'Berabere' : `${TEAMS[a > b ? 0 : 1].name} takım kazandı`}</h2>
             <p>

@@ -92,7 +92,7 @@ export default function Hangman() {
     case 'setup':
       return (
         <>
-          <TopBar safe title="Adam Asmaca" />
+          <TopBar title="Adam Asmaca" />
           <h2>Kelimeyi kim yazacak?</h2>
           <p>Yazan kişi oynamaz, kelime bulunamazsa 2 puan alır. Masanın {MAX_WRONG} yanlış hakkı var.</p>
           <Choices t="setter" value={nextSetter} options={players.map((p, i) => ({ value: i, label: p.name }))} onPick={setNextSetter} />
@@ -138,7 +138,7 @@ export default function Hangman() {
     case 'end':
       return (
         <>
-          <TopBar safe title="Sonuç" />
+          <TopBar title="Sonuç" />
           <Panel center>
             <h2>{g.finder != null ? 'Kardan adam kurtuldu' : 'Kardan adam eridi'}</h2>
             <Snowman wrong={wrong} />

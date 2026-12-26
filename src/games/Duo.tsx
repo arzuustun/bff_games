@@ -72,7 +72,7 @@ export default function Duo() {
     case 'setup':
       return (
         <>
-          <TopBar safe title="İkili" />
+          <TopBar title="İkili" />
           <h2>Kim çözecek?</h2>
           <Choices t="who" value={who} options={players.map((p, i) => ({ value: i, label: p.name }))} onPick={setWho} />
           <h3>Zorluk</h3>
@@ -188,7 +188,7 @@ export default function Duo() {
       const rest = [...players.keys()].filter((i) => !g.results.some((r) => r.who === i))
       return (
         <>
-          <TopBar safe title="Çözüldü" />
+          <TopBar title="Çözüldü" />
           <Panel center>
             <p>{players[g.who].name}</p>
             <h2>{formatTime(g.results.at(-1)!.seconds)}</h2>

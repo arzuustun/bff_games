@@ -81,7 +81,7 @@ export default function Imposter() {
     case 'setup':
       return (
         <>
-          <TopBar safe title="Imposter Kim?" />
+          <TopBar title="Imposter Kim?" />
           <h2>Kategori seçin</h2>
           <p>Telefon elden ele dolaşır, herkes gizli kelimeyi görür. Imposter yalnızca kategoriyi görür.</p>
           {players.length > 5 && (
@@ -198,7 +198,7 @@ export default function Imposter() {
     case 'end':
       return (
         <>
-          <TopBar safe title="Sonuç" />
+          <TopBar title="Sonuç" />
           <Panel center>
             <h2>{g.escaped ? 'Imposter kazandı' : 'Masa kazandı'}</h2>
             <p>{g.escaped ? `${names(g.imposters)} +2 puan` : 'Imposter dışında herkese +1 puan'}</p>

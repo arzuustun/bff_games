@@ -39,7 +39,7 @@ export default function Bomb() {
     case 'setup':
       return (
         <>
-          <TopBar safe title="Bomba" />
+          <TopBar title="Bomba" />
           <Panel center>
             <BombImage />
             <h2>Fitil yanınca kaçış yok</h2>
@@ -107,7 +107,7 @@ export default function Bomb() {
     case 'end':
       return (
         <>
-          <TopBar safe title="Patladı" />
+          <TopBar title="Patladı" />
           <h2>{holder} yandı</h2>
           <p>Diğer herkese +1 puan.</p>
           <RoundEnd again="Yeni bomba" onAgain={start} />

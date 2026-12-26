@@ -111,7 +111,7 @@ export default function Vampire() {
       const n = players.length
       return (
         <>
-          <TopBar safe title="Vampir Köylü" />
+          <TopBar title="Vampir Köylü" />
           <Panel>
             <h3>{n} kişilik köy</h3>
             <p>
@@ -258,7 +258,7 @@ export default function Vampire() {
     case 'end':
       return (
         <>
-          <TopBar safe title="Sonuç" />
+          <TopBar title="Sonuç" />
           <Panel center>
             <h2>{g.winner === 'village' ? 'Köy kazandı' : 'Vampirler kazandı'}</h2>
             <p>{g.winner === 'village' ? 'Vampir olmayan herkese +1 puan' : 'Vampirlere +3 puan'}</p>

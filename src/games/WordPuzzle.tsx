@@ -70,7 +70,7 @@ export default function WordPuzzle() {
   if (g.phase === 'setup')
     return (
       <>
-        <TopBar safe title="Kelime Bulmaca" />
+        <TopBar title="Kelime Bulmaca" />
         <h2>Kelimeyi kim yazacak?</h2>
         <Choices t="setter" value={nextSetter} options={players.map((p, i) => ({ value: i, label: p.name }))} onPick={setNextSetter} />
         <h3>Kaç tahmin hakkı?</h3>
@@ -120,7 +120,7 @@ export default function WordPuzzle() {
 
   return (
     <>
-      <TopBar safe title="Sonuç" />
+      <TopBar title="Sonuç" />
       <Panel center>
         <p>Gizli kelime</p>
         <h2>{g.word}</h2>

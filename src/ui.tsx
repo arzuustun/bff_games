@@ -38,19 +38,13 @@ export function ConfirmBtn({ ask, onConfirm, children, ...rest }: BtnProps & { a
   )
 }
 
-export function TopBar({ title, safe }: { title: ReactNode; /** Kaybedilecek bir şey yok, sormadan çık */ safe?: boolean }) {
+export function TopBar({ title }: { title: ReactNode }) {
   return (
     <div className="top">
       <h3>{title}</h3>
-      {safe ? (
-        <Ghost t="quit" onClick={goHome}>
-          Oyundan çık
-        </Ghost>
-      ) : (
-        <ConfirmBtn t="quit" className="ghost" ask="Emin misin? Çık" onConfirm={goHome}>
-          Oyundan çık
-        </ConfirmBtn>
-      )}
+      <Ghost t="quit" onClick={goHome}>
+        Oyundan çık
+      </Ghost>
     </div>
   )
 }

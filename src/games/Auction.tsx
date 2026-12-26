@@ -112,7 +112,7 @@ export default function Auction() {
   if (g.phase === 'setup')
     return (
       <>
-        <TopBar safe title="20 Dolar Challenge" />
+        <TopBar title="20 Dolar Challenge" />
         <h2>Konu seçin</h2>
         <p>Herkesin 20 doları var. Ürünler tek tek çıkar, sesli pazarlık edersiniz. Göreve en uygun listeyi kuran kazanır.</p>
         <TopicPicker players={players.length} onPick={start} />
@@ -249,7 +249,7 @@ export default function Auction() {
 
   return (
     <>
-      <TopBar safe title="Sonuç" />
+      <TopBar title="Sonuç" />
       <Panel center>
         <p>{g.verdict ? 'Hakemin kararı' : 'Gecenin en iyi pazarlıkçısı'}</p>
         <h2>{g.winners.map((i) => players[i].name).join(' ve ')}</h2>
