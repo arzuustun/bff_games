@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import snowman from '../assets/snowman.svg'
 import tree from '../assets/tree.svg'
-import { useGame, useNow } from '../lib/hooks'
+import { useGame } from '../lib/hooks'
 import { type Cell, type Puzzle, findErrors, makePuzzle } from '../lib/puzzle'
 import { cx, formatTime, shuffle } from '../lib/utils'
 import { useApp } from '../store'
@@ -13,7 +13,8 @@ interface State {
   cells: Cell[]
   history: { i: number; was: Cell }[]
   who: number
-  startedAt: number
+  /** Bulmaca ekranda açıkken geçen saniye; kapalıyken sayılmaz */
+  elapsed: number
   results: { who: number; seconds: number }[]
 }
 
@@ -22,17 +23,23 @@ const SYMBOLS = [snowman, tree]
 const ERROR_DELAY = 1000
 const LABELS = ['kardan adam', 'yılbaşı ağacı']
 const EMPTY: Puzzle = { solution: [], givens: [], signs: [] }
-const initial = (): State => ({ phase: 'setup', puzzle: EMPTY, cells: [], history: [], who: 0, startedAt: 0, results: [] })
+const initial = (): State => ({ phase: 'setup', puzzle: EMPTY, cells: [], history: [], who: 0, elapsed: 0, results: [] })
 /** Karenin tablodaki orta noktası, yüzde olarak */
 const center = (a: number, b: number) => ({
   left: `${(((a % 6) + (b % 6)) / 2 + 0.5) * (100 / 6)}%`,
   top: `${((Math.floor(a / 6) + Math.floor(b / 6)) / 2 + 0.5) * (100 / 6)}%`,
 })
 
-function Clock({ from }: { from: number }) {
+function Clock({ seconds, onTick }: { seconds: number; onTick(): void }) {
+  const tick = useRef(onTick)
+  tick.current = onTick
+  useEffect(() => {
+    const timer = setInterval(() => document.visibilityState === 'visible' && tick.current(), 1000)
+    return () => clearInterval(timer)
+  }, [])
   return (
     <div className="big" style={{ fontSize: 32, textAlign: 'center' }}>
-      {formatTime(Math.max(0, Math.floor((useNow() - from) / 1000)))}
+      {formatTime(seconds)}
     </div>
   )
 }
@@ -54,9 +61,9 @@ export default function Duo() {
     update((d) => {
       d.history.push({ i, was: d.cells[i] })
       d.cells[i] = value
-      d.startedAt -= penalty * 1000
+      d.elapsed = (d.elapsed ?? 0) + penalty
       if (d.cells.every((v) => v != null) && !findErrors(d.cells, puzzle.signs).size) {
-        d.results.push({ who: d.who, seconds: Math.floor((Date.now() - d.startedAt) / 1000) })
+        d.results.push({ who: d.who, seconds: d.elapsed })
         d.phase = 'end'
       }
     })
@@ -87,7 +94,7 @@ export default function Duo() {
             t="start"
             onClick={() => {
               const next = makePuzzle(level)
-              update({ ...initial(), phase: 'solve', puzzle: next, cells: [...next.givens], who, startedAt: Date.now() })
+              update({ ...initial(), phase: 'solve', puzzle: next, cells: [...next.givens], who })
             }}
           >
             Başla
@@ -105,7 +112,7 @@ export default function Duo() {
             onReady={() =>
               update((d) => {
                 d.phase = 'solve'
-                d.startedAt = Date.now()
+                d.elapsed = 0
               })
             }
           />
@@ -118,7 +125,7 @@ export default function Duo() {
       return (
         <>
           <TopBar title={players[g.who].name} />
-          <Clock from={g.startedAt} />
+          <Clock seconds={g.elapsed ?? 0} onTick={() => update((d) => void (d.elapsed = (d.elapsed ?? 0) + 1))} />
           <div className="duo">
             {g.cells.map((v, i) => (
               <Btn
