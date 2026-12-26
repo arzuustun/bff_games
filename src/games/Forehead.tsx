@@ -18,7 +18,7 @@ interface State {
 const MIXED = 'Karışık'
 const SECONDS = 60
 /** Telefonu alna götürmek için süre */
-const WARMUP = 3
+const WARMUP = 5
 const initial = (): State => ({
   phase: 'setup',
   choice: MIXED,
