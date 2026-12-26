@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import snowman from '../assets/snowman.svg'
 import tree from '../assets/tree.svg'
 import { useGame, useNow } from '../lib/hooks'
@@ -18,6 +18,8 @@ interface State {
 }
 
 const SYMBOLS = [snowman, tree]
+/** Kırmızı uyarı, son dokunuştan bu kadar sonra yanar */
+const ERROR_DELAY = 1000
 const LABELS = ['kardan adam', 'yılbaşı ağacı']
 const EMPTY: Puzzle = { solution: [], givens: [], signs: [] }
 const initial = (): State => ({ phase: 'setup', puzzle: EMPTY, cells: [], history: [], who: 0, startedAt: 0, results: [] })
@@ -41,6 +43,12 @@ export default function Duo() {
   const [who, setWho] = useState(0)
   const [level, setLevel] = useState(0)
   const { puzzle } = g
+  // Ağaca giderken araya giren kardan adam hemen kırmızı yanmasın
+  const [settled, setSettled] = useState(g.cells)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(g.cells), ERROR_DELAY)
+    return () => clearTimeout(timer)
+  }, [g.cells])
 
   const put = (i: number, value: Cell, penalty = 0) =>
     update((d) => {
@@ -104,7 +112,9 @@ export default function Duo() {
         </>
       )
     case 'solve': {
-      const errors = findErrors(g.cells, puzzle.signs)
+      // Düzelen hata hemen söner, yeni hata gecikmeli yanar.
+      const before = findErrors(settled, puzzle.signs)
+      const errors = new Set([...findErrors(g.cells, puzzle.signs)].filter((i) => before.has(i)))
       return (
         <>
           <TopBar title={players[g.who].name} />
