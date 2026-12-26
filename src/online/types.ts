@@ -171,6 +171,7 @@ export interface View {
 
 export type Action =
   | { t: 'join'; name: string }
+  | { t: 'look' }
   | { t: 'hi' }
   | { t: 'off' }
   | { t: 'bye' }

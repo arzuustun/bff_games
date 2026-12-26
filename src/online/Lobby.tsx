@@ -31,6 +31,7 @@ export function JoinScreen() {
       <Panel>
         <p>{info ? `${info.host} seni çağırıyor` : 'Oda aranıyor...'}</p>
         <h2>{info ? gameById(info.game).title : 'Odaya katıl'}</h2>
+        {!info && <p>Odayı açan kişinin telefonunda oyun açık ve ekranda olmalı.</p>}
         {info && (
           <p>
             Odada {info.joined}/{info.seats} kişi var.

@@ -17,7 +17,7 @@ declare global {
   }
 }
 
-const RELAYS = window.OIK_RELAY ?? ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt']
+const RELAYS = window.OIK_RELAY ?? ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt']
 const HOST_KEY = 'oik:host:2'
 const GUEST_KEY = 'oik:guest'
 const ROOM_AGE = 12 * 3600 * 1000
@@ -119,6 +119,7 @@ function broadcast() {
 
 function receive(m: Message) {
   if (!room) return
+  if (m.t === 'look') return broadcast()
   const { changed, refuse } = handle(room, m)
   if (refuse) publish(`p/${m.pid}`, { refuse })
   if (changed) broadcast()
@@ -131,6 +132,16 @@ export function send(action: Action) {
   const m: Message = { ...action, pid: s.pid, key: s.lastKey, step: useRoom.getState().view?.step }
   if (s.role === 'host') receive(m)
   else publish('host', m)
+}
+
+/**
+ * Katılan telefon oda bilgisini oda sahibinden kendisi de ister: bazı sunucular saklanan mesajı iletmiyor,
+ * oda sahibinin telefonu da o an arka planda (linki gönderirken) olabilir.
+ */
+function look(s: Session) {
+  if (session !== s || useRoom.getState().info) return
+  if (s.client?.connected) send({ t: 'look' })
+  setTimeout(() => look(s), 3000)
 }
 
 /** Katılan telefon: odadan gelen mesaj */
@@ -191,6 +202,7 @@ async function connect(s: Session, relay: number, giveUp: boolean): Promise<bool
             publish('status', { on: true }, true)
             broadcast()
           } else if (useRoom.getState().known) send({ t: 'hi' })
+          else send({ t: 'look' })
         },
       )
       if (session === s) set({ connected: true })
@@ -291,6 +303,7 @@ async function enterRoom(relay: number, id: string, secret: string) {
   try {
     const s = await open('guest', id, secret, known ? old.pid : randomId(12))
     await connect(s, relay, false)
+    setTimeout(() => look(s), 3000)
   } catch {
     set({ error: 'Bu link eksik ya da bozuk. Linki yeniden isteyin.' })
   }
