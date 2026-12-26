@@ -424,14 +424,6 @@ main {
   background: #fff;
   color: #c4122f;
 }
-.who .gone {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.who .top button {
-  flex: none;
-}
 .who .hint {
   font-size: 14px;
 }

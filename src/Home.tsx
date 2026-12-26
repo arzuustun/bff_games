@@ -7,7 +7,7 @@ import { Snowman } from './games/Snowman'
 import { useNow } from './lib/hooks'
 import { clamp, cx } from './lib/utils'
 import { canHost, createRoom, forgetRoom, resumeRoom, savedRoom } from './online/room'
-import { MAX_PLAYERS, type Mode, type Player, nameTaken, useApp } from './store'
+import { MAX_PLAYERS, type Mode, nameTaken, useApp } from './store'
 import { Avatar, Btn, ConfirmBtn, Panel, Stepper } from './ui'
 
 function Countdown() {
@@ -116,9 +116,8 @@ function PlayerRow({ index, onRemove, onMessage }: { index: number; onRemove(): 
 }
 
 function Players({ message, onMessage }: { message: string; onMessage(m: string): void }) {
-  const { players, addPlayers, insertPlayer, removePlayer, resetScores } = useApp()
+  const { players, addPlayers, removePlayer, resetScores } = useApp()
   const [name, setName] = useState('')
-  const [removed, setRemoved] = useState<{ player: Player; at: number } | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const n = players.length
 
@@ -130,7 +129,6 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
     if (nameTaken(players, x)) return onMessage(`${x} zaten listede. Karışmasın diye farklı bir isim yazın.`)
     addPlayers([x])
     setName('')
-    setRemoved(null)
     onMessage('')
   }
 
@@ -149,26 +147,11 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
               onMessage={onMessage}
               onRemove={() => {
                 removePlayer(i)
-                setRemoved({ player: p, at: i })
                 onMessage('')
               }}
             />
           ))}
         </ol>
-      )}
-      {removed && (
-        <div className="top">
-          <span className="gone">{removed.player.name} çıkarıldı</span>
-          <Btn
-            t="restore"
-            onClick={() => {
-              if (n < MAX_PLAYERS && !nameTaken(players, removed.player.name)) insertPlayer(removed.player, removed.at)
-              setRemoved(null)
-            }}
-          >
-            Geri al
-          </Btn>
-        </div>
       )}
       {n < MAX_PLAYERS ? (
         <form className="addr" onSubmit={add}>
@@ -209,7 +192,6 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
                 v={k}
                 onClick={() => {
                   onMessage('')
-                  setRemoved(null)
                   addPlayers([...Array(k).keys()].map((i) => `Oyuncu ${i + 1}`))
                 }}
               >
