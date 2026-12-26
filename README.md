@@ -9,6 +9,13 @@ npm test         # kural testleri
 npm run build    # dist klasörünü üretir
 ```
 
+## Cloudflare'de yayın (ücretsiz plan)
+
+Cloudflare panelinde **Workers & Pages > Create > Import a repository** ile bu repoyu bağlayın.
+Build komutu `npm run build`, deploy komutu `npx wrangler deploy`; kalan ayarlar `wrangler.jsonc` dosyasında.
+AI hakem Workers AI kullanır, API anahtarı gerekmez. Parti şifresi için Worker ayarlarına `AI_CODE` adlı bir **Secret** ekleyin.
+`AI_IMAGE_LIMIT` (varsayılan 100) ve `AI_TEXT_LIMIT` (varsayılan 200) burada günlük sınırdır.
+
 Netlify'a GitHub reposundan bağlayın; ayarlar `netlify.toml` dosyasında. AI hakem sunucu fonksiyonu kullandığı için
 `dist` klasörünü elle sürüklerseniz çalışmaz, oyun oylamayla biter.
 
@@ -30,7 +37,7 @@ Oda açmak tarayıcının şifreleme desteğini ister; bu yalnızca `localhost` 
 
 - `src/topics.ts`: 20 Dolar Challenge konuları
 - `src/data.ts`: kelimeler, Bomba konuları, Yasak Kelime kartları
-- `netlify/functions/`: AI hakem ve görseller
+- `netlify/functions/`, `cloudflare/`: AI hakem ve görseller (ortak kurallar `server/`)
 - `src/games/`: tek telefonlu oyunlar, her oyun bir dosya
 - `src/online/engine.ts`: oda kuralları ve puanlama; React'ten ve ağdan bağımsız
 - `src/online/room.ts`: bağlantı, davet linki, yeniden bağlanma

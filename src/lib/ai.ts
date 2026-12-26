@@ -12,8 +12,8 @@ export type AiFailure = 'code' | 'limit' | 'off' | 'failed'
 
 export const AI_MESSAGES: Record<AiFailure, string> = {
   code: 'AI hakem için parti şifresi gerekiyor.',
-  limit: 'Bu ayki AI hakkı doldu. Kazananı masa oylasın.',
-  off: 'AI hakem yalnızca Netlify üzerindeki sitede çalışıyor. Kazananı masa oylasın.',
+  limit: 'AI hakkı şimdilik doldu. Kazananı masa oylasın.',
+  off: 'AI hakem yalnızca yayınlanan sitede çalışıyor. Kazananı masa oylasın.',
   failed: 'AI hakeme şu an ulaşılamadı. Yeniden deneyin ya da masa oylasın.',
 }
 

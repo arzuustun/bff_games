@@ -15,5 +15,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["src", "netlify", "vite.config.ts"]
+  "include": ["src", "netlify", "server", "cloudflare", "vite.config.ts"]
 }
