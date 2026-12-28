@@ -179,7 +179,6 @@ export default function Auction() {
             Geri al
           </Ghost>
         </div>
-        <p>Her boş hak için en az 1 dolar ayrılır, o yüzden kimse listesini boş bırakamaz.</p>
       </>
     )
   }

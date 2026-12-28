@@ -123,7 +123,7 @@ export function OnlineAuction() {
             {!left
               ? 'Listen doldu, izliyorsun.'
               : myTurn
-                ? `${forced ? 'Bu ürünü sen açıyorsun. ' : ''}En fazla $${max} verebilirsin. Her boş hak için 1 dolar ayrılır.`
+                ? `${forced ? 'Bu ürünü sen açıyorsun. ' : ''}En fazla $${max} verebilirsin.`
                 : g.out[v.me]
                   ? 'Bu üründen çekildin.'
                   : g.starter === v.me
