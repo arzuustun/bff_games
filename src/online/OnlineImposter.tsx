@@ -87,31 +87,6 @@ export function OnlineImposter() {
           <VoteButtons />
         </>
       )
-    case 'guess':
-      return (
-        <>
-          <RoomBar title="Son şans" />
-          <Panel center>
-            <p>Yakalandı</p>
-            <h2>{nameOf(v, g.caught!)}</h2>
-            <p>
-              {g.options
-                ? 'Kelimeyi bilirsen yine kazanırsın. Tek hakkın var.'
-                : 'Imposter şimdi kelimeyi tahmin ediyor. İpucu vermeyin.'}
-            </p>
-          </Panel>
-          {g.options && (
-            <div className="buy">
-              {g.options.map((w) => (
-                <Btn key={w} t="guess" v={w} onClick={() => send({ t: 'guess', word: w })}>
-                  {w}
-                </Btn>
-              ))}
-            </div>
-          )}
-          <HostSkip run="skipGuess">Tahmini bekleme</HostSkip>
-        </>
-      )
     default: {
       const { imposters, escaped, counts } = g.result!
       return (

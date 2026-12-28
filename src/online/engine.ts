@@ -118,10 +118,6 @@ function play(room: Room, i: number, m: Message): boolean {
       if (votes.every((v) => v != null)) countVotes(room)
       return true
     }
-    case 'guess':
-      if (room.phase !== 'guess' || !imposter || i !== imposter.caught || !imposter.options.includes(m.word)) return false
-      endImposter(room, m.word === imposter.word)
-      return true
     case 'word':
       if (room.phase !== 'set' || !word || i !== word.setter) return false
       if (typeof m.word !== 'string' || m.word.length < 4 || m.word.length > 7 || !isLetters(m.word)) return false
@@ -192,9 +188,6 @@ export function command(room: Room, c: HostCommand) {
         beginNight(room)
       }
       break
-    case 'skipGuess':
-      if (room.phase === 'guess') endImposter(room, false)
-      break
     case 'endWord':
       if (room.phase === 'play') endWord(room)
       break
@@ -230,7 +223,6 @@ function beginImposter(room: Room) {
     votes: ids.map(() => null),
     counts: [],
     caught: null,
-    options: [],
     escaped: false,
   }
   enter(room, 'role')
@@ -302,13 +294,7 @@ function countVotes(room: Room) {
   const game = room.imposter!
   // Eşitlikte kimse yakalanmaz.
   game.caught = top.length === 1 ? top[0] : null
-  if (game.caught != null && game.imposters.includes(game.caught)) {
-    game.options = shuffle([
-      game.word,
-      ...shuffle(CATS[game.category].filter((w) => w !== game.word && w !== SIMILAR[game.word])).slice(0, 7),
-    ])
-    enter(room, 'guess')
-  } else endImposter(room, true)
+  endImposter(room, game.caught == null || !game.imposters.includes(game.caught))
 }
 
 function endImposter(room: Room, escaped: boolean) {
@@ -479,8 +465,7 @@ export function viewFor(room: Room, i: number): View {
       word: isImposter && !over ? null : imposter.word,
     }
     if (isImposter) view.imposter.similar = SIMILAR[imposter.word]
-    if (phase === 'guess' || over) view.imposter.caught = imposter.caught
-    if (phase === 'guess' && i === imposter.caught) view.imposter.options = imposter.options
+    if (over) view.imposter.caught = imposter.caught
     if (over)
       view.imposter.result = {
         imposters: imposter.imposters,

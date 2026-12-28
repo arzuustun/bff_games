@@ -78,17 +78,16 @@ describe('Imposter', () => {
     }
   })
 
-  it('yakalanan imposter kelimeyi bilemezse masa kazanır', () => {
-    const { room, bad, word } = start()
+  it.each([true, false])('imposter yalnızca yakalanmazsa puan alır (yakalandı: %s)', (caught) => {
+    const { room, bad } = start()
     room.players.forEach((_, i) => act(room, i, { t: 'ready' }))
     command(room, 'ballot')
-    room.players.forEach((_, i) => act(room, i, { t: 'vote', to: i === bad ? (bad + 1) % 4 : bad }))
-    expect(room.phase).toBe('guess')
-    act(room, bad, {
-      t: 'guess',
-      word: room.imposter!.options.find((w) => w !== word)!,
-    })
-    expect(room.players.map((p) => p.score)).toEqual(room.players.map((_, i) => (i === bad ? 0 : 1)))
+    const other = (bad + 1) % 4
+    room.players.forEach((_, i) =>
+      act(room, i, { t: 'vote', to: caught ? (i === bad ? other : bad) : i === other ? bad : other }),
+    )
+    expect(room.phase).toBe('end')
+    expect(room.players.map((p) => p.score)).toEqual(room.players.map((_, i) => ((i === bad) === caught ? 0 : caught ? 1 : 2)))
   })
 
   it('kendine oyu ve eski adımın hamlesini saymaz', () => {

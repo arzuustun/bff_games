@@ -3,10 +3,10 @@ import { CATS, SIMILAR } from '../data'
 import { secondsLeft, useGame, useNow } from '../lib/hooks'
 import { formatTime, random, shuffle } from '../lib/utils'
 import { useApp } from '../store'
-import { Btn, Choices, Go, Panel, PassPhone, RoundEnd, TopBar } from '../ui'
+import { Choices, Go, Panel, PassPhone, RoundEnd, TopBar } from '../ui'
 
 interface State {
-  phase: 'setup' | 'cards' | 'talk' | 'verdict' | 'end'
+  phase: 'setup' | 'cards' | 'talk' | 'end'
   /** Seçilen kategori; "Karışık" olabilir */
   choice: string
   category: string
@@ -163,52 +163,18 @@ export default function Imposter() {
             options={players.map((p, i) => ({ value: i, label: p.name }))}
             onPick={(i) => update((d) => void (d.accused = i))}
           />
-          <Go t="judge" disabled={g.accused == null} onClick={() => update((d) => void (d.phase = 'verdict'))}>
+          <Go t="judge" disabled={g.accused == null} onClick={() => finish(!g.imposters.includes(g.accused!))}>
             {g.accused == null ? 'Bir kişi seçin' : `Kararımız: ${players[g.accused].name}`}
           </Go>
         </>
       )
-    case 'verdict': {
-      const caught = g.imposters.includes(g.accused!)
-      return (
-        <>
-          <TopBar title="Karar" />
-          <Panel center>
-            <p>{players[g.accused!].name}</p>
-            <h2>{caught ? 'Imposter yakalandı' : 'Imposter değildi'}</h2>
-            <p>
-              {caught ? (
-                'Son şansı var: kelimeyi sesli tahmin etsin. Doğruysa imposter kazanır.'
-              ) : (
-                <>
-                  Imposter: <b>{names(g.imposters)}</b>. Kelime: <b>{g.word}</b>.
-                </>
-              )}
-            </p>
-          </Panel>
-          {caught ? (
-            <div className="row">
-              <Btn t="guess" v="yes" onClick={() => finish(true)}>
-                Kelimeyi bildi
-              </Btn>
-              <Btn t="guess" v="no" onClick={() => finish(false)}>
-                Bilemedi
-              </Btn>
-            </div>
-          ) : (
-            <Go t="guess" v="yes" onClick={() => finish(true)}>
-              Puanları yaz
-            </Go>
-          )}
-        </>
-      )
-    }
     case 'end':
       return (
         <>
           <TopBar title="Sonuç" />
           <Panel center>
             <h2>{g.escaped ? 'Imposter kazandı' : 'Masa kazandı'}</h2>
+            {g.accused != null && <p>Masanın kararı: {players[g.accused].name}</p>}
             <p>{g.escaped ? `${names(g.imposters)} +2 puan` : 'Imposter dışında herkese +1 puan'}</p>
             <p>
               Imposter: <b>{names(g.imposters)}</b>. Kelime: <b>{g.word}</b>

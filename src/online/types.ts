@@ -10,7 +10,6 @@ export type Phase =
   | 'role'
   | 'talk'
   | 'vote'
-  | 'guess'
   | 'set'
   | 'play'
   | 'bid'
@@ -51,7 +50,6 @@ export interface ImposterGame {
   votes: (number | null)[]
   counts: number[]
   caught: number | null
-  options: string[]
   escaped: boolean
 }
 
@@ -155,7 +153,6 @@ export interface View {
     /** Yalnızca imposter'a: asıl kelimeye benzeyen başka bir kelime */
     similar?: string
     caught?: number | null
-    options?: string[]
     result?: { imposters: number[]; escaped: boolean; counts: number[] }
   }
   word?: {
@@ -215,7 +212,6 @@ export type Action =
   | { t: 'bye' }
   | { t: 'ready' }
   | { t: 'vote'; to: number }
-  | { t: 'guess'; word: string }
   | { t: 'word'; word: string }
   | { t: 'try'; word: string }
   | { t: 'bid'; amount: number }
@@ -227,7 +223,7 @@ export type Message = Action & { pid: string; key: number; step?: number }
 export type Refusal = 'full' | 'started' | 'name' | 'gone' | 'closed'
 
 export type HostCommand =
-  'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'tableVote' | 'skipTurn' | 'skipNight' | 'nextNight' | 'lobby'
+  'begin' | 'talk' | 'ballot' | 'count' | 'endWord' | 'tableVote' | 'skipTurn' | 'skipNight' | 'nextNight' | 'lobby'
 
 export interface RoomInfo {
   game: OnlineGameId
