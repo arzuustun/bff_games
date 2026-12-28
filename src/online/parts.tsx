@@ -17,9 +17,17 @@ export function RoomBar({ title }: { title: ReactNode }) {
     <>
       <div className="top">
         <h3>{title}</h3>
-        <ConfirmBtn t="leave" className="ghost" ask={isHost ? 'Oda kapansın mı?' : 'Emin misin? Çık'} onConfirm={leave}>
-          {isHost ? 'Odayı kapat' : 'Odadan çık'}
-        </ConfirmBtn>
+        <div className="top-actions">
+          {/* Oyun sürerken yanlışlıkla basılırsa tur herkes için biter, o yüzden onay ister. Sonuç ekranında kendi düğmesi var. */}
+          {isHost && v.phase !== 'lobby' && v.phase !== 'end' && (
+            <ConfirmBtn t="tolobby" className="ghost" ask="Tur bitsin mi?" onConfirm={() => run('lobby')}>
+              Lobiye dön
+            </ConfirmBtn>
+          )}
+          <ConfirmBtn t="leave" className="ghost" ask={isHost ? 'Oda kapansın mı?' : 'Emin misin? Çık'} onConfirm={leave}>
+            {isHost ? 'Odayı kapat' : 'Odadan çık'}
+          </ConfirmBtn>
+        </div>
       </div>
       {!connected && !opening && !failed ? (
         <p className="bar2" role="status">

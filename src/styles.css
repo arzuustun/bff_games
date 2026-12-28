@@ -898,3 +898,13 @@ body.vam {
   background: var(--hot);
   color: var(--on);
 }
+
+/* Oda başlığındaki düğmeler: yer kalmazsa başlığın altına iner. */
+.top:has(.top-actions) {
+  flex-wrap: wrap;
+}
+.top-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
