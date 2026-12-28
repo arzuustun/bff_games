@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countSolutions, findErrors, makePuzzle } from '../lib/puzzle'
 import { scoreGuess } from '../lib/utils'
+import { CATS, SIMILAR } from '../data'
 import { TOPICS, TOPIC_PACKS } from '../topics'
 import { MIXED, advance, applyVerdict, command, handle, newPlayer, viewFor } from './engine'
 import type { Action, Room } from './types'
@@ -117,6 +118,23 @@ describe('Kelime Bulmaca', () => {
     act(room, 1, { t: 'try', word: 'KİTAP' })
     expect(room.phase).toBe('end')
     expect(room.players.map((p) => p.score)).toEqual([0, 2, 3])
+  })
+})
+
+describe('Imposter benzer kelime', () => {
+  it('her kelimenin kendisinden farklı bir benzeri var', () => {
+    for (const w of Object.values(CATS).flat()) expect([w, !!SIMILAR[w] && SIMILAR[w] !== w]).toEqual([w, true])
+  })
+
+  it('yalnızca imposter benzer kelimeyi görür', () => {
+    const room = makeRoom(3, 'imposter')
+    command(room, 'begin')
+    const { word, imposters } = room.imposter!
+    for (let i = 0; i < 3; i++) {
+      const seen = viewFor(room, i).imposter!
+      const spy = imposters.includes(i)
+      expect([seen.word, seen.similar]).toEqual(spy ? [null, SIMILAR[word]] : [word, undefined])
+    }
   })
 })
 

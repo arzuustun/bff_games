@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CATS } from '../data'
+import { CATS, SIMILAR } from '../data'
 import { secondsLeft, useGame, useNow } from '../lib/hooks'
 import { formatTime, random, shuffle } from '../lib/utils'
 import { useApp } from '../store'
@@ -53,12 +53,13 @@ export default function Imposter() {
   const start = (choice: string) => {
     const category = choice === MIXED ? shuffle(Object.keys(CATS))[0] : choice
     const ids = shuffle([...players.keys()])
+    const word = pick(CATS[category])
     update({
       ...initial(),
       phase: 'cards',
       choice,
       category,
-      word: pick(CATS[category]),
+      word,
       imposters: ids.slice(0, players.length > 5 ? count : 1),
       first: random(players.length),
     })
@@ -83,7 +84,9 @@ export default function Imposter() {
         <>
           <TopBar title="Imposter Kim?" />
           <h2>Kategori seçin</h2>
-          <p>Telefon elden ele dolaşır, herkes gizli kelimeyi görür. Imposter yalnızca kategoriyi görür.</p>
+          <p>
+            Telefon elden ele dolaşır, herkes gizli kelimeyi görür. Imposter'a aynı kategoriden benzer başka bir kelime çıkar.
+          </p>
           {players.length > 5 && (
             <Choices
               t="count"
@@ -113,9 +116,14 @@ export default function Imposter() {
                 {players[g.at].name}, kategori: {g.category}
               </p>
               <h2>{isImposter ? 'Imposter sensin' : g.word}</h2>
+              {isImposter && (
+                <p>
+                  Senin kelimen: <b>{SIMILAR[g.word]}</b>
+                </p>
+              )}
               <p>
                 {isImposter
-                  ? 'Çaktırma. Diğerlerini dinle, kelimeyi tahmin etmeye çalış.'
+                  ? 'Asıl kelime seninkine benziyor. Çaktırma, diğerlerini dinleyip bulmaya çalış.'
                   : 'Kelimeyi biliyormuş gibi ipucu ver ama fazla belli etme.'}
               </p>
               <Go

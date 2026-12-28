@@ -11,11 +11,16 @@ function RoleCard({ onSeen }: { onSeen?(): void }) {
     <Panel center>
       <p>Kategori: {g.category}</p>
       <h2>{!open ? 'Kart kapalı' : g.isImposter ? 'Imposter sensin' : g.word}</h2>
+      {open && g.isImposter && (
+        <p>
+          Senin kelimen: <b>{g.similar}</b>
+        </p>
+      )}
       <p>
         {!open
           ? 'Yanındaki görmesin.'
           : g.isImposter
-            ? 'Çaktırma. Diğerlerini dinle, kelimeyi çöz.'
+            ? 'Asıl kelime seninkine benziyor. Çaktırma, diğerlerini dinleyip çöz.'
             : 'Kelimeyi bildiğini belli et ama fazla açık etme.'}
       </p>
       <Btn

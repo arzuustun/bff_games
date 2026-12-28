@@ -14,6 +14,14 @@ export const CATS: Record<string, string[]> = {
   Meslek: list('Pilot,Dişçi,Garson,Palyaço,Dedektif,Çiftçi,Hakem,Kuaför,İtfaiyeci,Öğretmen,Astronot,Taksici,Fotoğrafçı,Cankurtaran'),
 }
 
+/** Imposter'a verilen benzer kelime: asıl kelimeyi ele vermez ama yakın durur. */
+export const SIMILAR: Record<string, string> = Object.fromEntries(
+  'Kar tanesi:Yağmur damlası,Hediye paketi:Koli,Geri sayım:Kronometre,Tombala:Milli piyango,Havai fişek:Maytap,Çam ağacı:Palmiye,Kardan adam:Kumdan kale,Eldiven:Çorap,Hindi:Tavuk,Takvim:Ajanda,Kestane:Ceviz,Atkı:Bere,Milli piyango:Tombala,Işık zinciri:Fener,Lahmacun:Pide,Menemen:Omlet,Sushi:Sarma,Mantı:Makarna,Künefe:Baklava,Döner:İskender,Pizza:Lahmacun,Karpuz:Kavun,Simit:Poğaça,Dondurma:Puding,Turşu:Salatalık,Mercimek çorbası:Tarhana çorbası,Çiğ köfte:İçli köfte,Waffle:Krep,Havaalanı:Otogar,Hamam:Sauna,Sinema:Tiyatro,Kütüphane:Kitapçı,Düğün salonu:Konser salonu,Berber:Güzellik salonu,Lunapark:Su parkı,Hastane:Eczane,Metro:Tren,Plaj:Havuz,Stadyum:Spor salonu,Asansör:Yürüyen merdiven,Pazar yeri:Market,Müze:Sanat galerisi,Şemsiye:Yağmurluk,Kumanda:Telefon,Terlik:Ayakkabı,Çaydanlık:Cezve,Ayna:Pencere,Bavul:Sırt çantası,Diş fırçası:Tarak,Süpürge:Paspas,Yastık:Minder,Mum:El feneri,Anahtar:Kilit,Saç kurutma makinesi:Vantilatör,Merdiven:Tabure,Kulaklık:Hoparlör,Penguen:Ördek,Zürafa:Deve,Kirpi:Kaplumbağa,Ahtapot:Denizanası,Deve:At,Papağan:Muhabbet kuşu,Kaplumbağa:Salyangoz,Baykuş:Kartal,Yunus:Balina,Sincap:Hamster,Kanguru:Tavşan,Horoz:Hindi,Timsah:Kertenkele,Arı:Kelebek,Pilot:Kaptan,Dişçi:Doktor,Garson:Aşçı,Palyaço:Sihirbaz,Dedektif:Polis,Çiftçi:Bahçıvan,Hakem:Antrenör,Kuaför:Berber,İtfaiyeci:Cankurtaran,Öğretmen:Profesör,Astronot:Dalgıç,Taksici:Şoför,Fotoğrafçı:Ressam,Cankurtaran:Yüzme hocası'
+    .split(',')
+    .map((pair) => pair.split(':')),
+)
+
+
 /** Bomba konuları */
 export const BOMB_TOPICS = [
   'Buzdolabında bulunan şeyler',

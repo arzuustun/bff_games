@@ -4,7 +4,7 @@
  */
 import type { Wallet } from '../games/AuctionParts'
 import type { Verdict } from '../lib/ai'
-import { CATS } from '../data'
+import { CATS, SIMILAR } from '../data'
 import { isLetters, random, sameName, scoreGuess, shuffle } from '../lib/utils'
 import { dealRoles, nightTargets, resolveNight, topPicks, winnerOf, winners } from '../lib/vampire'
 import { TOPICS } from '../topics'
@@ -303,7 +303,10 @@ function countVotes(room: Room) {
   // Eşitlikte kimse yakalanmaz.
   game.caught = top.length === 1 ? top[0] : null
   if (game.caught != null && game.imposters.includes(game.caught)) {
-    game.options = shuffle([game.word, ...shuffle(CATS[game.category].filter((w) => w !== game.word)).slice(0, 7)])
+    game.options = shuffle([
+      game.word,
+      ...shuffle(CATS[game.category].filter((w) => w !== game.word && w !== SIMILAR[game.word])).slice(0, 7),
+    ])
     enter(room, 'guess')
   } else endImposter(room, true)
 }
@@ -475,6 +478,7 @@ export function viewFor(room: Room, i: number): View {
       isImposter,
       word: isImposter && !over ? null : imposter.word,
     }
+    if (isImposter) view.imposter.similar = SIMILAR[imposter.word]
     if (phase === 'guess' || over) view.imposter.caught = imposter.caught
     if (phase === 'guess' && i === imposter.caught) view.imposter.options = imposter.options
     if (over)

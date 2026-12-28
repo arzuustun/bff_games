@@ -152,6 +152,8 @@ export interface View {
     ready: boolean[]
     isImposter: boolean
     word: string | null
+    /** Yalnızca imposter'a: asıl kelimeye benzeyen başka bir kelime */
+    similar?: string
     caught?: number | null
     options?: string[]
     result?: { imposters: number[]; escaped: boolean; counts: number[] }
