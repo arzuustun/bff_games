@@ -18,7 +18,7 @@ declare global {
 }
 
 const RELAYS = window.OIK_RELAY ?? ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt']
-const HOST_KEY = 'oik:host:3'
+const HOST_KEY = 'oik:host:4'
 const GUEST_KEY = 'oik:guest'
 const ROOM_AGE = 12 * 3600 * 1000
 
@@ -261,7 +261,7 @@ export async function createRoom(game: OnlineGameId) {
     step: 1,
     seats,
     game,
-    options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 5, pass: true },
+    options: { category: MIXED, imposters: 1, minutes: 3, hint: true, topic: TOPICS[0], tries: 5, pass: true },
     phase: 'lobby',
     end: null,
     players: [newPlayer(randomId(12), myName.trim())],

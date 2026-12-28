@@ -1,5 +1,5 @@
-import { useState } from 'react'
 import { CATS, SIMILAR } from '../data'
+import { TALK_TIMES, imposterCounts, maxImposters } from '../lib/imposter'
 import { secondsLeft, useGame, useNow } from '../lib/hooks'
 import { formatTime, random, shuffle } from '../lib/utils'
 import { useApp } from '../store'
@@ -15,7 +15,11 @@ interface State {
   first: number
   at: number
   shown: boolean
+  /** 0 ise süre sınırı yok */
   end: number
+  count: number
+  minutes: number
+  hint: boolean
   accused: number | null
   escaped: boolean
 }
@@ -31,6 +35,9 @@ const initial = (): State => ({
   at: 0,
   shown: false,
   end: 0,
+  count: 1,
+  minutes: 3,
+  hint: true,
   accused: null,
   escaped: false,
 })
@@ -47,20 +54,26 @@ function Countdown({ end }: { end: number }) {
 export default function Imposter() {
   const { players, pick, addScore } = useApp()
   const [g, update] = useGame('imposter', initial)
-  const [count, setCount] = useState(1)
+  // Eski kayıtlarda ayarlar olmayabilir.
+  const { minutes = 3, hint = true } = g
+  const count = Math.min(g.count ?? 1, maxImposters(players.length))
   const names = (ids: number[]) => ids.map((i) => players[i].name).join(' ve ')
 
-  const start = (choice: string) => {
+  const start = () => {
+    const choice = g.choice
     const category = choice === MIXED ? shuffle(Object.keys(CATS))[0] : choice
     const ids = shuffle([...players.keys()])
     const word = pick(CATS[category])
     update({
       ...initial(),
+      count,
+      minutes,
+      hint,
       phase: 'cards',
       choice,
       category,
       word,
-      imposters: ids.slice(0, players.length > 5 ? count : 1),
+      imposters: ids.slice(0, count),
       first: random(players.length),
     })
   }
@@ -83,20 +96,39 @@ export default function Imposter() {
       return (
         <>
           <TopBar title="Imposter Kim?" />
-          <h2>Kategori seçin</h2>
-          <p>
-            Telefon elden ele dolaşır, herkes gizli kelimeyi görür. Imposter'a aynı kategoriden benzer başka bir kelime çıkar.
-          </p>
-          {players.length > 5 && (
-            <Choices
-              t="count"
-              layout="row"
-              value={count}
-              options={[1, 2].map((n) => ({ value: n, label: `${n} imposter` }))}
-              onPick={setCount}
-            />
-          )}
-          <Choices t="category" options={[MIXED, ...Object.keys(CATS)].map((c) => ({ value: c, label: c }))} onPick={start} />
+          <p>Telefon elden ele dolaşır, herkes gizli kelimeyi görür. Imposter göremez.</p>
+          <h3>Kaç imposter?</h3>
+          <Choices
+            t="count"
+            layout="row"
+            value={count}
+            options={imposterCounts(players.length)}
+            onPick={(n) => update((d) => void (d.count = n))}
+          />
+          <h3>Konuşma süresi</h3>
+          <Choices t="minutes" value={minutes} options={TALK_TIMES} onPick={(n) => update((d) => void (d.minutes = n))} />
+          <h3>Imposter'a ipucu verilsin mi?</h3>
+          <Choices
+            t="hint"
+            layout="row"
+            value={hint ? 1 : 0}
+            options={[
+              { value: 1, label: 'Evet' },
+              { value: 0, label: 'Hayır' },
+            ]}
+            onPick={(x) => update((d) => void (d.hint = x === 1))}
+          />
+          <p>{hint ? 'Imposter benzer bir kelime görür.' : 'Imposter yalnızca kategoriyi görür.'}</p>
+          <h3>Kategori</h3>
+          <Choices
+            t="category"
+            value={g.choice}
+            options={[MIXED, ...Object.keys(CATS)].map((c) => ({ value: c, label: c }))}
+            onPick={(c) => update((d) => void (d.choice = c))}
+          />
+          <Go t="start" onClick={start}>
+            Kartları dağıt
+          </Go>
         </>
       )
     case 'cards': {
@@ -116,14 +148,16 @@ export default function Imposter() {
                 {players[g.at].name}, kategori: {g.category}
               </p>
               <h2>{isImposter ? 'Imposter sensin' : g.word}</h2>
-              {isImposter && (
+              {isImposter && hint && (
                 <p>
                   Senin kelimen: <b>{SIMILAR[g.word]}</b>
                 </p>
               )}
               <p>
                 {isImposter
-                  ? 'Asıl kelime seninkine benziyor. Çaktırma, diğerlerini dinleyip bulmaya çalış.'
+                  ? hint
+                    ? 'Asıl kelime seninkine benziyor. Çaktırma, diğerlerini dinleyip bulmaya çalış.'
+                    : 'Çaktırma, diğerlerini dinleyip kelimeyi bulmaya çalış.'
                   : 'Kelimeyi biliyormuş gibi ipucu ver ama fazla belli etme.'}
               </p>
               <Go
@@ -134,7 +168,7 @@ export default function Imposter() {
                     d.at++
                     if (d.at >= players.length) {
                       d.phase = 'talk'
-                      d.end = Date.now() + 180_000
+                      d.end = minutes ? Date.now() + minutes * 60_000 : 0
                     }
                   })
                 }
@@ -154,7 +188,7 @@ export default function Imposter() {
             <p>İlk ipucu</p>
             <h2>{players[g.first].name}</h2>
             <p>Sırayla kelimeyle ilgili tek bir söz söyleyin. İki tur dönün, sonra tartışın.</p>
-            <Countdown end={g.end} />
+            {g.end > 0 && <Countdown end={g.end} />}
           </Panel>
           <h3>Masa kimi suçluyor?</h3>
           <Choices
@@ -180,7 +214,7 @@ export default function Imposter() {
               Imposter: <b>{names(g.imposters)}</b>. Kelime: <b>{g.word}</b>
             </p>
           </Panel>
-          <RoundEnd again="Yeni tur" onAgain={() => start(g.choice)} />
+          <RoundEnd again="Yeni tur" onAgain={start} />
         </>
       )
   }

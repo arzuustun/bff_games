@@ -25,6 +25,10 @@ export type Phase =
 export interface Options {
   category: string
   imposters: number
+  /** Imposter konuşma süresi, dakika; 0 süresiz */
+  minutes: number
+  /** Imposter'a benzer bir kelime ipucu olarak verilsin mi? */
+  hint: boolean
   topic: Topic
   tries: number
   /** 20 Dolar: "İstemiyorum" denebilsin mi? Denemezse her ürünü başlayan en az 1 dolarla açar. */

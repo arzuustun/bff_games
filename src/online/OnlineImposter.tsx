@@ -11,7 +11,7 @@ function RoleCard({ onSeen }: { onSeen?(): void }) {
     <Panel center>
       <p>Kategori: {g.category}</p>
       <h2>{!open ? 'Kart kapalı' : g.isImposter ? 'Imposter sensin' : g.word}</h2>
-      {open && g.isImposter && (
+      {open && g.similar && (
         <p>
           Senin kelimen: <b>{g.similar}</b>
         </p>
@@ -20,7 +20,9 @@ function RoleCard({ onSeen }: { onSeen?(): void }) {
         {!open
           ? 'Yanındaki görmesin.'
           : g.isImposter
-            ? 'Asıl kelime seninkine benziyor. Çaktırma, diğerlerini dinleyip çöz.'
+            ? g.similar
+              ? 'Asıl kelime seninkine benziyor. Çaktırma, diğerlerini dinleyip çöz.'
+              : 'Çaktırma, diğerlerini dinleyip kelimeyi çöz.'
             : 'Kelimeyi bildiğini belli et ama fazla açık etme.'}
       </p>
       <Btn
@@ -66,7 +68,7 @@ export function OnlineImposter() {
             <p>İlk ipucu</p>
             <h2>{nameOf(v, g.first)}</h2>
             <p>Sırayla tek bir söz söyleyin. İki tur dönün, sonra tartışın.</p>
-            <Countdown size={44} format={(s) => (s ? formatTime(s) : 'Süre doldu')} />
+            {v.options.minutes > 0 && <Countdown size={44} format={(s) => (s ? formatTime(s) : 'Süre doldu')} />}
           </Panel>
           <RoleCard />
           {isHost ? (

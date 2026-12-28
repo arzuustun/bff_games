@@ -5,14 +5,17 @@
 import type { Wallet } from '../games/AuctionParts'
 import type { Verdict } from '../lib/ai'
 import { CATS, SIMILAR } from '../data'
+import { maxImposters } from '../lib/imposter'
 import { isLetters, random, sameName, scoreGuess, shuffle } from '../lib/utils'
 import { dealRoles, nightTargets, resolveNight, topPicks, winnerOf, winners } from '../lib/vampire'
 import { TOPICS } from '../topics'
 import type { HostCommand, Message, Phase, Refusal, Room, View } from './types'
 
 export const MIXED = 'Karışık'
-const TALK_MS = 180_000
 const SOLD_MS = 2_500
+
+/** Imposter konuşmasının süresi; süresizse sayaç kurulmaz. Vampir Köylü'de sayaç yoktur. */
+const talkMs = (room: Room) => (room.options.minutes ? room.options.minutes * 60_000 : undefined)
 
 const indexes = (room: Room) => [...room.players.keys()]
 const addScore = (room: Room, who: number[], points: number) => who.forEach((i) => (room.players[i].score += points))
@@ -96,7 +99,7 @@ function play(room: Room, i: number, m: Message): boolean {
       }
       if (room.phase !== 'role' || !imposter) return false
       imposter.ready[i] = true
-      if (imposter.ready.every(Boolean)) enter(room, 'talk', TALK_MS)
+      if (imposter.ready.every(Boolean)) enter(room, 'talk', talkMs(room))
       return true
     case 'night':
       if (room.phase !== 'night' || !vampire?.alive[i] || vampire.picks[i] != null) return false
@@ -167,7 +170,7 @@ export function command(room: Room, c: HostCommand) {
     case 'talk':
       if (room.phase !== 'role') break
       if (room.vampire) beginNight(room)
-      else enter(room, 'talk', TALK_MS)
+      else enter(room, 'talk', talkMs(room))
       break
     case 'ballot':
       if (room.phase === 'talk') enter(room, 'vote')
@@ -217,7 +220,7 @@ function beginImposter(room: Room) {
   room.imposter = {
     category,
     word: pick(room, CATS[category]),
-    imposters: shuffle(ids).slice(0, ids.length > 5 ? room.options.imposters : 1),
+    imposters: shuffle(ids).slice(0, Math.min(room.options.imposters, maxImposters(ids.length))),
     first: random(ids.length),
     ready: ids.map(() => false),
     votes: ids.map(() => null),
@@ -464,7 +467,7 @@ export function viewFor(room: Room, i: number): View {
       isImposter,
       word: isImposter && !over ? null : imposter.word,
     }
-    if (isImposter) view.imposter.similar = SIMILAR[imposter.word]
+    if (isImposter && room.options.hint) view.imposter.similar = SIMILAR[imposter.word]
     if (over) view.imposter.caught = imposter.caught
     if (over)
       view.imposter.result = {

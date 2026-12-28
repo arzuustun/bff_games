@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator'
 import { useMemo, useState } from 'react'
 import { CATS } from '../data'
+import { TALK_TIMES, imposterCounts, maxImposters } from '../lib/imposter'
 import { TopicPicker } from '../games/AuctionParts'
 import { GAMES, ONLINE_GAMES, ONLINE_MIN, gameById } from '../games/meta'
 import { useApp } from '../store'
@@ -158,6 +159,28 @@ function GameOptions() {
     )
   return (
     <>
+      <h3>Kaç imposter?</h3>
+      <Choices
+        t="count"
+        layout="row"
+        value={Math.min(options.imposters, maxImposters(seats))}
+        options={imposterCounts(seats)}
+        onPick={(n) => setOption('imposters', n)}
+      />
+      <h3>Konuşma süresi</h3>
+      <Choices t="minutes" value={options.minutes} options={TALK_TIMES} onPick={(n) => setOption('minutes', n)} />
+      <h3>Imposter'a ipucu verilsin mi?</h3>
+      <Choices
+        t="hint"
+        layout="row"
+        value={options.hint ? 1 : 0}
+        options={[
+          { value: 1, label: 'Evet' },
+          { value: 0, label: 'Hayır' },
+        ]}
+        onPick={(x) => setOption('hint', x === 1)}
+      />
+      <p>{options.hint ? 'Imposter benzer bir kelime görür.' : 'Imposter yalnızca kategoriyi görür.'}</p>
       <h3>Kategori</h3>
       <Choices
         t="category"

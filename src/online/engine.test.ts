@@ -20,7 +20,7 @@ const makeRoom = (n: number, game: Room['game']): Room => ({
   nextSetter: 0,
   used: [],
   savedAt: 0,
-  options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 4, pass: true },
+  options: { category: MIXED, imposters: 1, minutes: 3, hint: true, topic: TOPICS[0], tries: 4, pass: true },
   players: [...Array(n).keys()].map((i) => newPlayer(pid(i), `Oyuncu ${i}`)),
 })
 let key = 1
@@ -134,6 +134,19 @@ describe('Imposter benzer kelime', () => {
       const spy = imposters.includes(i)
       expect([seen.word, seen.similar]).toEqual(spy ? [null, SIMILAR[word]] : [word, undefined])
     }
+  })
+})
+
+describe('Imposter ayarları', () => {
+  it('süre, imposter sayısı ve ipucu uygulanır', () => {
+    const room = makeRoom(5, 'imposter')
+    Object.assign(room.options, { imposters: 3, minutes: 0, hint: false })
+    command(room, 'begin')
+    const { imposters } = room.imposter!
+    expect(imposters).toHaveLength(2)
+    expect(viewFor(room, imposters[0]).imposter!.similar).toBeUndefined()
+    command(room, 'talk')
+    expect([room.phase, room.end]).toEqual(['talk', null])
   })
 })
 
