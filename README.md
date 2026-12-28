@@ -1,4 +1,4 @@
-# On İkiye Kala
+# BFF Games
 
 Vite, React ve TypeScript ile yılbaşı parti oyunları.
 
