@@ -130,7 +130,8 @@ export function OnlineAuction() {
                     ? 'Bu ürünü sen başlattın.'
                     : `Bu ürünü ${nameOf(v, g.starter)} başlattı.`}
           </p>
-          {!myTurn && <HostSkip run="skipTurn">{who} yanıt vermiyor, sırasını geç</HostSkip>}
+          {/* Yalnızca bağlantısı kopan oyuncu için: yoksa açık artırma tıkanır. */}
+          {!myTurn && !v.players[g.turn].online && <HostSkip run="skipTurn">{who} çevrimdışı, sırasını geç</HostSkip>}
         </>
       )}
       {g.wallets.map((w, i) => (
