@@ -50,6 +50,8 @@ export default function Duo() {
   const [who, setWho] = useState(0)
   const [level, setLevel] = useState(0)
   const { puzzle } = g
+  // Tek kişilik: oyuncu listesi boşken de açılır.
+  const nameOf = (i: number) => players[i]?.name ?? 'Sen'
   // Ağaca giderken araya giren kardan adam hemen kırmızı yanmasın
   const [settled, setSettled] = useState(g.cells)
   useEffect(() => {
@@ -73,8 +75,12 @@ export default function Duo() {
       return (
         <>
           <TopBar title="İkili" />
-          <h2>Kim çözecek?</h2>
-          <Choices t="who" value={who} options={players.map((p, i) => ({ value: i, label: p.name }))} onPick={setWho} />
+          {players.length > 1 && (
+            <>
+              <h2>Kim çözecek?</h2>
+              <Choices t="who" value={who} options={players.map((p, i) => ({ value: i, label: p.name }))} onPick={setWho} />
+            </>
+          )}
           <h3>Zorluk</h3>
           <Choices
             t="level"
@@ -94,7 +100,7 @@ export default function Duo() {
             t="start"
             onClick={() => {
               const next = makePuzzle(level)
-              update({ ...initial(), phase: 'solve', puzzle: next, cells: [...next.givens], who })
+              update({ ...initial(), phase: 'solve', puzzle: next, cells: [...next.givens], who: who < players.length ? who : 0 })
             }}
           >
             Başla
@@ -107,7 +113,7 @@ export default function Duo() {
         <>
           <TopBar title="İkili" />
           <PassPhone
-            to={players[g.who].name}
+            to={nameOf(g.who)}
             note="Dokununca süre başlar."
             onReady={() =>
               update((d) => {
@@ -124,7 +130,7 @@ export default function Duo() {
       const errors = new Set([...findErrors(g.cells, puzzle.signs)].filter((i) => before.has(i)))
       return (
         <>
-          <TopBar title={players[g.who].name} />
+          <TopBar title={players[g.who]?.name ?? 'İkili'} />
           <Clock seconds={g.elapsed ?? 0} onTick={() => update((d) => void (d.elapsed = (d.elapsed ?? 0) + 1))} />
           <div className="duo">
             {g.cells.map((v, i) => (
@@ -190,7 +196,7 @@ export default function Duo() {
         <>
           <TopBar title="Çözüldü" />
           <Panel center>
-            <p>{players[g.who].name}</p>
+            <p>{nameOf(g.who)}</p>
             <h2>{formatTime(g.results.at(-1)!.seconds)}</h2>
           </Panel>
           <Panel>
@@ -199,7 +205,7 @@ export default function Duo() {
               .sort((a, b) => a.seconds - b.seconds)
               .map((r) => (
                 <div className="top" key={r.who}>
-                  <span>{players[r.who].name}</span>
+                  <span>{nameOf(r.who)}</span>
                   <b>{formatTime(r.seconds)}</b>
                 </div>
               ))}

@@ -140,7 +140,11 @@ main {
 }
 #hero p {
   font-weight: 500;
-  margin-top: 6px;
+  margin-bottom: 4px;
+}
+#hero h1 {
+  font-size: clamp(28px, 8vw, 46px);
+  font-variant-numeric: tabular-nums;
 }
 
 .games {

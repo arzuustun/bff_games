@@ -8,32 +8,27 @@ import { useNow } from './lib/hooks'
 import { clamp, cx } from './lib/utils'
 import { canHost, createRoom, forgetRoom, resumeRoom, savedRoom } from './online/room'
 import { MAX_PLAYERS, type Mode, nameTaken, useApp } from './store'
-import { Avatar, Btn, ConfirmBtn, Panel, Stepper } from './ui'
+import { Avatar, Btn, ConfirmBtn, Go, Panel, Stepper } from './ui'
 
-function Countdown() {
+function Hero() {
   const now = new Date(useNow())
-  if (now.getMonth() === 0 && now.getDate() === 1) return <>Mutlu yıllar!</>
-  const year = now.getFullYear() + 1
-  const s = Math.floor((new Date(year, 0, 1).getTime() - now.getTime()) / 1000)
+  const today = now.getMonth() === 0 && now.getDate() === 1
+  const s = Math.floor((new Date(now.getFullYear() + 1, 0, 1).getTime() - now.getTime()) / 1000)
   const two = (n: number) => String(n).padStart(2, '0')
   return (
-    <>
-      {year} yılına {Math.floor(s / 86400)} gün {two(Math.floor(s / 3600) % 24)}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}
-    </>
+    <header id="hero">
+      <img src={hero} alt="" />
+      <div>
+        {!today && <p>Yeni yıla kalan süre</p>}
+        <h1>
+          {today
+            ? 'Mutlu yıllar!'
+            : `${Math.floor(s / 86400)} gün ${two(Math.floor(s / 3600) % 24)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`}
+        </h1>
+      </div>
+    </header>
   )
 }
-
-const Hero = () => (
-  <header id="hero">
-    <img src={hero} alt="" />
-    <div>
-      <h1>On İkiye Kala</h1>
-      <p>
-        <Countdown />
-      </p>
-    </div>
-  </header>
-)
 
 const MODES: {
   id: Mode
@@ -212,18 +207,34 @@ function Players({ message, onMessage }: { message: string; onMessage(m: string)
   )
 }
 
-function OnePhoneHome() {
+/** Önce oyun seçilir; tek kişilik oyun hemen açılır, diğerlerinde sırada "Kimler oynuyor?" var. */
+function OnePhoneHome({ picked, onPick }: { picked: GameMeta | null; onPick(game: GameMeta | null): void }) {
   const { players, go } = useApp()
   const [message, setMessage] = useState('')
-  const open = (g: GameMeta) => {
-    const missing = g.min - players.length
-    if (missing <= 0) return go(g.id)
-    setMessage(`${g.title} için ${missing} kişi daha ekleyin.`)
+  const show = (g: GameMeta | null) => {
+    onPick(g)
+    setMessage('')
     scrollTo({ top: 0 })
   }
+
+  if (picked) {
+    const missing = picked.min - players.length
+    return (
+      <>
+        <Btn t="back" className="ghost" onClick={() => show(null)}>
+          ← Oyunlar
+        </Btn>
+        <h2>{picked.title}</h2>
+        <Players message={message} onMessage={setMessage} />
+        <Go t="play" disabled={missing > 0} onClick={() => go(picked.id)}>
+          {missing > 0 ? `${missing} kişi daha ekleyin` : 'Başla'}
+        </Go>
+      </>
+    )
+  }
+
   return (
     <>
-      <Players message={message} onMessage={setMessage} />
       <h2>Oyun seçin</h2>
       <div className="games">
         {GAMES.map((g) => (
@@ -231,8 +242,8 @@ function OnePhoneHome() {
             key={g.id}
             game={g}
             wide={g.wide}
-            note={players.length < g.min ? `En az ${g.min} kişi` : undefined}
-            onClick={() => open(g)}
+            note={g.min > 1 ? `En az ${g.min} kişi` : undefined}
+            onClick={() => (g.min > 1 ? show(g) : go(g.id))}
           />
         ))}
       </div>
@@ -312,9 +323,12 @@ function ManyPhonesHome() {
 
 export function Home() {
   const { mode, setMode } = useApp()
+  // Tek telefonda seçilen oyun; seçiliyken yalnızca "Kimler oynuyor?" görünür.
+  const [picked, setPicked] = useState<GameMeta | null>(null)
+  const players = mode === 'one' && picked
   return (
     <>
-      <Hero />
+      {!players && <Hero />}
       <main>
         {!mode ? (
           <>
@@ -331,7 +345,7 @@ export function Home() {
           </>
         ) : (
           <>
-            <div className="seg" role="group" aria-label="Oyun biçimi">
+            <div className="seg" role="group" aria-label="Oyun biçimi" hidden={!!players}>
               {MODES.map((m) => (
                 <Btn
                   key={m.id}
@@ -345,7 +359,7 @@ export function Home() {
                 </Btn>
               ))}
             </div>
-            {mode === 'one' ? <OnePhoneHome /> : <ManyPhonesHome />}
+            {mode === 'one' ? <OnePhoneHome picked={picked} onPick={setPicked} /> : <ManyPhonesHome />}
           </>
         )}
       </main>
