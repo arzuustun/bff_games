@@ -138,6 +138,22 @@ function GameOptions() {
           Seçili: <b>{options.topic.title}</b>
         </p>
         <TopicPicker players={seats} selected={options.topic.title} onPick={(x) => setOption('topic', x)} />
+        <h3>"İstemiyorum" denebilsin mi?</h3>
+        <Choices
+          t="pass"
+          layout="row"
+          value={options.pass ? 1 : 0}
+          options={[
+            { value: 1, label: 'Evet' },
+            { value: 0, label: 'Hayır' },
+          ]}
+          onPick={(x) => setOption('pass', x === 1)}
+        />
+        <p>
+          {options.pass
+            ? 'Herkes ürünü geçebilir. Kimse teklif vermezse ürün sonra yeniden çıkar.'
+            : 'Her ürün satılır: sıra kimde başlıyorsa en az 1 dolar vermek zorunda.'}
+        </p>
       </>
     )
   return (
@@ -205,13 +221,21 @@ export function Lobby() {
                 <span>
                   {p.name}
                   {i === v.me && ' (sen)'}
-                  <small>{!p.online ? 'Çevrimdışı' : canKick ? 'Çıkarmak için dokun' : i ? `${p.score} puan` : 'Oda sahibi'}</small>
+                  <small>
+                    {!p.online ? 'Çevrimdışı' : canKick ? 'Çıkarmak için dokun' : i ? `${p.score} puan` : 'Oda sahibi'}
+                  </small>
                 </span>
               </Btn>
             )
           })}
         </div>
-        {!isHost ? <p>{nameOf(v, 0)} oyunu başlatınca burada açılacak. Ekranı kapatma.</p> : opening ? <p>Oda açılıyor...</p> : <Invite />}
+        {!isHost ? (
+          <p>{nameOf(v, 0)} oyunu başlatınca burada açılacak. Ekranı kapatma.</p>
+        ) : opening ? (
+          <p>Oda açılıyor...</p>
+        ) : (
+          <Invite />
+        )}
       </Panel>
       {isHost ? (
         <>

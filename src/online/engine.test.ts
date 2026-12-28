@@ -19,7 +19,7 @@ const makeRoom = (n: number, game: Room['game']): Room => ({
   nextSetter: 0,
   used: [],
   savedAt: 0,
-  options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 4 },
+  options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 4, pass: true },
   players: [...Array(n).keys()].map((i) => newPlayer(pid(i), `Oyuncu ${i}`)),
 })
 let key = 1
@@ -129,6 +129,35 @@ describe('20 Dolar', () => {
     expect(act(room, 1, { t: 'bid', amount: 17 }).changed).toBe(false)
   })
 
+  it('sırayla teklif alınır, başlayan her üründe değişir', () => {
+    const room = makeRoom(2, 'auction')
+    command(room, 'begin')
+    expect(act(room, 1, { t: 'bid', amount: 1 }).changed).toBe(false)
+    act(room, 0, { t: 'bid', amount: 1 })
+    expect(room.auction!.turn).toBe(1)
+    act(room, 1, { t: 'bid', amount: 2 })
+    act(room, 0, { t: 'pass' })
+    expect(room.auction!.last).toMatchObject({ buyer: 1, price: 2 })
+    advance(room, Infinity)
+    expect(room.auction!.turn).toBe(1)
+    act(room, 1, { t: 'pass' })
+    act(room, 0, { t: 'pass' })
+    expect(room.auction!.last).toMatchObject({ buyer: null })
+  })
+
+  it('"İstemiyorum" kapalıysa başlayan açmak zorunda, diğeri çekilebilir', () => {
+    const room = makeRoom(2, 'auction')
+    room.options.pass = false
+    command(room, 'begin')
+    expect(act(room, 0, { t: 'pass' }).changed).toBe(false)
+    act(room, 0, { t: 'bid', amount: 1 })
+    act(room, 1, { t: 'pass' })
+    expect(room.auction!.last).toMatchObject({ buyer: 0, price: 1 })
+    advance(room, Infinity)
+    command(room, 'skipTurn')
+    expect(room.auction!.bidder === 1 || room.auction!.last?.buyer === 1).toBe(true)
+  })
+
   it('hazır konularda 20 farklı ürün var', () => {
     for (const x of TOPICS) expect([x.title, new Set(x.items).size, x.items.length]).toEqual([x.title, 20, 20])
     expect(new Set(TOPICS.map((x) => x.title)).size).toBe(TOPIC_PACKS.reduce((n, p) => n + p.topics.length, 0))
@@ -144,12 +173,15 @@ describe('20 Dolar', () => {
     expect(room.players.map((p) => p.score)).toEqual([0, 0, 3])
   })
 
-  it.each([false, true])('her durumda listelere ulaşır (teklif var: %s)', (bidding) => {
+  it.each(['teklif', 'pas', 'zorunlu'])('her durumda listelere ulaşır (%s)', (mode) => {
     const room = makeRoom(5, 'auction')
+    room.options.pass = mode !== 'zorunlu'
     command(room, 'begin')
-    for (let n = 0; n < 200 && room.phase !== 'lists'; n++) {
-      if (bidding && room.phase === 'bid') act(room, n % 5, { t: 'bid', amount: 1 })
-      advance(room, Infinity)
+    for (let n = 0; n < 500 && room.phase !== 'lists'; n++) {
+      const g = room.auction!
+      if (room.phase !== 'bid') advance(room, Infinity)
+      else if (mode !== 'pas' && g.bidder == null) act(room, g.turn, { t: 'bid', amount: 1 })
+      else act(room, g.turn, { t: 'pass' })
     }
     expect(room.phase).toBe('lists')
     for (const w of room.auction!.wallets) {

@@ -1,7 +1,7 @@
 import { JudgeButtons, ListCards } from '../games/AuctionParts'
-import { Go, Panel } from '../ui'
+import { Btn, Go, Panel } from '../ui'
 import { maxBid } from './engine'
-import { Countdown, OnlineEnd, RoomBar, VoteButtons, nameOf, useIsHost, useView } from './parts'
+import { HostSkip, OnlineEnd, RoomBar, VoteButtons, nameOf, useIsHost, useView } from './parts'
 import { callJudge, run, send } from './room'
 
 function Lists({ names }: { names: string[] }) {
@@ -72,7 +72,9 @@ export function OnlineAuction() {
   const mine = g.wallets[v.me]
   const left = g.slots - mine.items.length
   const max = maxBid(g.slots, mine)
-  const leading = g.bidder === v.me
+  const myTurn = g.turn === v.me
+  const forced = g.bidder == null && !v.options.pass
+  const who = nameOf(v, g.turn)
   return (
     <>
       <RoomBar title={`$${mine.money} paran, ${left} hakkın var`} />
@@ -94,33 +96,50 @@ export function OnlineAuction() {
                 <>
                   En yüksek teklif:{' '}
                   <b>
-                    {leading ? 'senin' : nameOf(v, g.bidder)}, ${g.bid}
+                    {g.bidder === v.me ? 'senin' : nameOf(v, g.bidder)}, ${g.bid}
                   </b>
                 </>
               )}
             </p>
-            <Countdown size={36} format={(s) => s} />
           </Panel>
-          <div className="row">
-            {[1, 2, 5].map((n) => (
-              <Go key={n} t="bid" v={n} disabled={leading || g.bid + n > max} onClick={() => send({ t: 'bid', amount: g.bid + n })}>
-                ${g.bid + n}
-              </Go>
-            ))}
-          </div>
+          <h2 role="status">{myTurn ? 'Sıra sende' : `Sıra: ${who}`}</h2>
+          {myTurn && (
+            <>
+              <div className="row">
+                {[1, 2, 5].map((n) => (
+                  <Go key={n} t="bid" v={n} disabled={g.bid + n > max} onClick={() => send({ t: 'bid', amount: g.bid + n })}>
+                    ${g.bid + n}
+                  </Go>
+                ))}
+              </div>
+              {!forced && (
+                <Btn t="pass" className="ghost" onClick={() => send({ t: 'pass' })}>
+                  {v.options.pass ? 'İstemiyorum' : 'Artırmıyorum'}
+                </Btn>
+              )}
+            </>
+          )}
           <p>
             {!left
               ? 'Listen doldu, izliyorsun.'
-              : leading
-                ? 'En yüksek teklif sende.'
-                : `En fazla $${max} verebilirsin. Her boş hak için 1 dolar ayrılır.`}
+              : myTurn
+                ? `${forced ? 'Bu ürünü sen açıyorsun. ' : ''}En fazla $${max} verebilirsin. Her boş hak için 1 dolar ayrılır.`
+                : g.out[v.me]
+                  ? 'Bu üründen çekildin.'
+                  : g.starter === v.me
+                    ? 'Bu ürünü sen başlattın.'
+                    : `Bu ürünü ${nameOf(v, g.starter)} başlattı.`}
           </p>
+          {!myTurn && <HostSkip run="skipTurn">{who} yanıt vermiyor, sırasını geç</HostSkip>}
         </>
       )}
       {g.wallets.map((w, i) => (
         <Panel key={i} className="tight">
           <div className="top">
-            <b>{nameOf(v, i)}</b>
+            <b>
+              {i + 1}. {nameOf(v, i)}
+              {v.phase === 'bid' && (g.turn === i ? ' · sırada' : g.out[i] ? ' · geçti' : '')}
+            </b>
             <span>
               ${w.money}, {w.items.length}/{g.slots}
             </span>

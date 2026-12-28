@@ -5,13 +5,31 @@ import type { Mark } from '../lib/utils'
 import type { Role, Winner } from '../lib/vampire'
 import type { Topic } from '../topics'
 
-export type Phase = 'lobby' | 'role' | 'talk' | 'vote' | 'guess' | 'set' | 'play' | 'bid' | 'sold' | 'lists' | 'best' | 'night' | 'day' | 'hang' | 'verdict' | 'end'
+export type Phase =
+  | 'lobby'
+  | 'role'
+  | 'talk'
+  | 'vote'
+  | 'guess'
+  | 'set'
+  | 'play'
+  | 'bid'
+  | 'sold'
+  | 'lists'
+  | 'best'
+  | 'night'
+  | 'day'
+  | 'hang'
+  | 'verdict'
+  | 'end'
 
 export interface Options {
   category: string
   imposters: number
   topic: Topic
   tries: number
+  /** 20 Dolar: "İstemiyorum" denebilsin mi? Denemezse her ürünü başlayan en az 1 dolarla açar. */
+  pass: boolean
 }
 
 export interface RoomPlayer {
@@ -51,6 +69,12 @@ export interface AuctionGame {
   wallets: Wallet[]
   bid: number
   bidder: number | null
+  /** Bu ürünü ilk soran; her üründe sıradaki kişiye geçer */
+  starter: number
+  /** Teklif sırası kimde */
+  turn: number
+  /** Bu üründen çekilenler */
+  out: boolean[]
   /** Üst üste kimsenin istemediği ürün sayısı */
   passes: number
   last: { name: string; buyer: number | null; price: number } | null
@@ -143,7 +167,19 @@ export interface View {
   }
   auction?: Pick<
     AuctionGame,
-    'wallets' | 'slots' | 'bid' | 'bidder' | 'last' | 'gifted' | 'judging' | 'failure' | 'pictures' | 'verdict'
+    | 'wallets'
+    | 'slots'
+    | 'bid'
+    | 'bidder'
+    | 'starter'
+    | 'turn'
+    | 'out'
+    | 'last'
+    | 'gifted'
+    | 'judging'
+    | 'failure'
+    | 'pictures'
+    | 'verdict'
   > & {
     item?: string
     result?: { winners: number[]; counts: number[] }
@@ -181,13 +217,15 @@ export type Action =
   | { t: 'word'; word: string }
   | { t: 'try'; word: string }
   | { t: 'bid'; amount: number }
+  | { t: 'pass' }
   | { t: 'night'; to: number }
 
 export type Message = Action & { pid: string; key: number; step?: number }
 
 export type Refusal = 'full' | 'started' | 'name' | 'gone' | 'closed'
 
-export type HostCommand = 'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'tableVote' | 'skipNight' | 'nextNight' | 'lobby'
+export type HostCommand =
+  'begin' | 'talk' | 'ballot' | 'count' | 'skipGuess' | 'endWord' | 'tableVote' | 'skipTurn' | 'skipNight' | 'nextNight' | 'lobby'
 
 export interface RoomInfo {
   game: OnlineGameId

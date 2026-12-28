@@ -12,8 +12,6 @@ import type { HostCommand, Message, Phase, Refusal, Room, View } from './types'
 
 export const MIXED = 'Karışık'
 const TALK_MS = 180_000
-const LOT_MS = 12_000
-const RAISE_MS = 7_000
 const SOLD_MS = 2_500
 
 const indexes = (room: Room) => [...room.players.keys()]
@@ -141,12 +139,19 @@ function play(room: Room, i: number, m: Message): boolean {
       if (indexes(room).every((x) => x === word.setter || word.status[x])) endWord(room)
       return true
     case 'bid':
-      if (room.phase !== 'bid' || !auction || auction.bidder === i) return false
+      if (room.phase !== 'bid' || !auction || auction.turn !== i) return false
       if (!Number.isInteger(m.amount) || m.amount <= auction.bid || m.amount > maxBid(auction.slots, auction.wallets[i]))
         return false
       auction.bid = m.amount
       auction.bidder = i
-      room.end = Date.now() + RAISE_MS
+      nextTurn(room)
+      return true
+    case 'pass':
+      if (room.phase !== 'bid' || !auction || auction.turn !== i) return false
+      // "İstemiyorum" kapalıysa ürünü başlayan açmak zorunda.
+      if (auction.bidder == null && !room.options.pass) return false
+      auction.out[i] = true
+      nextTurn(room)
       return true
     default:
       return false
@@ -196,6 +201,17 @@ export function command(room: Room, c: HostCommand) {
     case 'tableVote':
       if (room.phase === 'lists' && !room.auction!.judging) enter(room, 'best')
       break
+    case 'skipTurn': {
+      // Sıradaki oyuncu yanıt veremiyorsa oyun tıkanmasın.
+      const g = room.auction
+      if (room.phase !== 'bid' || !g) break
+      if (g.bidder == null && !room.options.pass) {
+        g.bid = 1
+        g.bidder = g.turn
+      } else g.out[g.turn] = true
+      nextTurn(room)
+      break
+    }
     case 'lobby':
       room.imposter = room.word = room.auction = room.vampire = undefined
       enter(room, 'lobby')
@@ -335,6 +351,9 @@ function beginAuction(room: Room) {
     wallets: room.players.map(() => ({ money: 20, items: [] })),
     bid: 0,
     bidder: null,
+    starter: -1,
+    turn: 0,
+    out: [],
     passes: 0,
     last: null,
     gifted: false,
@@ -346,24 +365,45 @@ function beginAuction(room: Room) {
     pictures: room.players.map(() => null),
     verdict: null,
   }
-  enter(room, 'bid', LOT_MS)
+  openLot(room)
+}
+
+/** from'dan sonraki, koşulu sağlayan ilk oyuncu (kendisi en son denenir) */
+const after = (room: Room, from: number, ok: (i: number) => boolean) =>
+  indexes(room)
+    .map((k) => (from + 1 + k) % room.players.length)
+    .find(ok)
+
+/** Yeni ürün: başlama sırası listesinde yeri olan bir sonraki kişiye geçer. */
+function openLot(room: Room) {
+  const g = room.auction!
+  g.bid = 0
+  g.bidder = null
+  g.out = room.players.map(() => false)
+  g.starter = g.turn = after(room, g.starter, (i) => slotsLeft(g.slots, g.wallets[i]) > 0)!
+  enter(room, 'bid')
+}
+
+/** Sırayı artırabilecek bir sonraki kişiye verir; kimse kalmadıysa ürünü kapatır. */
+function nextTurn(room: Room) {
+  const g = room.auction!
+  const next = after(room, g.turn, (i) => i !== g.bidder && !g.out[i] && maxBid(g.slots, g.wallets[i]) > g.bid)
+  if (next == null) closeLot(room)
+  else g.turn = next
 }
 
 /** Süresi dolan açık artırma adımını ilerletir. Bir şey değiştiyse true döner. */
 export function advance(room: Room, now = Date.now()): boolean {
   const g = room.auction
   if (!g || room.end == null || room.end > now) return false
-  if (room.phase === 'sold') {
-    if (g.wallets.every((w) => !slotsLeft(g.slots, w))) enter(room, 'lists')
-    else {
-      g.bid = 0
-      g.bidder = null
-      enter(room, 'bid', LOT_MS)
-    }
-    return true
-  }
-  if (room.phase !== 'bid') return false
+  if (room.phase !== 'sold') return false
+  if (g.wallets.every((w) => !slotsLeft(g.slots, w))) enter(room, 'lists')
+  else openLot(room)
+  return true
+}
 
+function closeLot(room: Room) {
+  const g = room.auction!
   const name = g.queue.shift()!
   if (g.bidder != null) {
     const w = g.wallets[g.bidder]
@@ -384,11 +424,10 @@ export function advance(room: Room, now = Date.now()): boolean {
         }
       g.gifted = true
       enter(room, 'lists')
-      return true
+      return
     }
   }
   enter(room, 'sold', SOLD_MS)
-  return true
 }
 
 /** AI hakemin kararını uygular. */
@@ -490,12 +529,15 @@ export function viewFor(room: Room, i: number): View {
     if (over) view.word.order = word.order
   }
   if (auction) {
-    const { wallets, slots, bid, bidder, last, gifted, judging, failure, pictures, verdict } = auction
+    const { wallets, slots, bid, bidder, starter, turn, out, last, gifted, judging, failure, pictures, verdict } = auction
     view.auction = {
       wallets,
       slots,
       bid,
       bidder,
+      starter,
+      turn,
+      out,
       last,
       gifted,
       judging,

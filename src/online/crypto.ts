@@ -9,11 +9,16 @@ export const newSecret = () =>
     .replaceAll('=', '')
 
 export const importSecret = (secret: string) =>
-  crypto.subtle.importKey('raw', fromBase64(secret.replaceAll('-', '+').replaceAll('_', '/')), 'AES-GCM', false, ['encrypt', 'decrypt'])
+  crypto.subtle.importKey('raw', fromBase64(secret.replaceAll('-', '+').replaceAll('_', '/')), 'AES-GCM', false, [
+    'encrypt',
+    'decrypt',
+  ])
 
 export async function encrypt(key: CryptoKey, value: unknown): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12))
-  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(value))))
+  const body = new Uint8Array(
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(value))),
+  )
   const all = new Uint8Array(iv.length + body.length)
   all.set(iv)
   all.set(body, iv.length)
@@ -27,4 +32,5 @@ export async function decrypt<T>(key: CryptoKey, text: string): Promise<T> {
 }
 
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
-export const randomId = (n: number) => [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ALPHABET[x % ALPHABET.length]).join('')
+export const randomId = (n: number) =>
+  [...crypto.getRandomValues(new Uint8Array(n))].map((x) => ALPHABET[x % ALPHABET.length]).join('')

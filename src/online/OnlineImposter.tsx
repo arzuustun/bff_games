@@ -90,7 +90,9 @@ export function OnlineImposter() {
             <p>Yakalandı</p>
             <h2>{nameOf(v, g.caught!)}</h2>
             <p>
-              {g.options ? 'Kelimeyi bilirsen yine kazanırsın. Tek hakkın var.' : 'Imposter şimdi kelimeyi tahmin ediyor. İpucu vermeyin.'}
+              {g.options
+                ? 'Kelimeyi bilirsen yine kazanırsın. Tek hakkın var.'
+                : 'Imposter şimdi kelimeyi tahmin ediyor. İpucu vermeyin.'}
             </p>
           </Panel>
           {g.options && (
@@ -118,7 +120,11 @@ export function OnlineImposter() {
             <p>
               Kelime: <b>{g.word}</b>
             </p>
-            <p>{g.caught == null ? 'Oylar eşit çıktı, kimse yakalanmadı.' : `En çok oy: ${nameOf(v, g.caught)} (${counts[g.caught]})`}</p>
+            <p>
+              {g.caught == null
+                ? 'Oylar eşit çıktı, kimse yakalanmadı.'
+                : `En çok oy: ${nameOf(v, g.caught)} (${counts[g.caught]})`}
+            </p>
             <p>{escaped ? 'Imposter +2 puan' : 'Imposter dışında herkese +1 puan'}</p>
           </Panel>
           <OnlineEnd again="Yeni tur" />

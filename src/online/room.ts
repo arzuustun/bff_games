@@ -18,7 +18,7 @@ declare global {
 }
 
 const RELAYS = window.OIK_RELAY ?? ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt']
-const HOST_KEY = 'oik:host:2'
+const HOST_KEY = 'oik:host:3'
 const GUEST_KEY = 'oik:guest'
 const ROOM_AGE = 12 * 3600 * 1000
 
@@ -113,7 +113,11 @@ function broadcast() {
   room.savedAt = Date.now()
   store(HOST_KEY, room)
   for (const [i, p] of room.players.entries()) if (i > 0) publish(`p/${p.pid}`, viewFor(room, i), true)
-  publish('info', { game: room.game, seats: room.seats, joined: room.players.length, host: room.players[0].name } satisfies RoomInfo, true)
+  publish(
+    'info',
+    { game: room.game, seats: room.seats, joined: room.players.length, host: room.players[0].name } satisfies RoomInfo,
+    true,
+  )
   takeView(viewFor(room, 0))
 }
 
@@ -257,7 +261,7 @@ export async function createRoom(game: OnlineGameId) {
     step: 1,
     seats,
     game,
-    options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 5 },
+    options: { category: MIXED, imposters: 1, topic: TOPICS[0], tries: 5, pass: true },
     phase: 'lobby',
     end: null,
     players: [newPlayer(randomId(12), myName.trim())],
@@ -382,7 +386,8 @@ export const setGame = (game: OnlineGameId) =>
     r.seats = Math.max(r.seats, ONLINE_MIN[game])
   })
 export const setOption = <K extends keyof Options>(key: K, value: Options[K]) => change((r) => void (r.options[key] = value))
-export const changeSeats = (d: number) => change((r) => void (r.seats = clamp(r.seats + d, Math.max(ONLINE_MIN[r.game], r.players.length), MAX_PLAYERS)))
+export const changeSeats = (d: number) =>
+  change((r) => void (r.seats = clamp(r.seats + d, Math.max(ONLINE_MIN[r.game], r.players.length), MAX_PLAYERS)))
 export const kick = (i: number) =>
   change((r) => {
     const [p] = r.players.splice(i, 1)
